@@ -28,6 +28,8 @@ from routes.constants import (
     DEPARTURE_PAST_TOLERANCE_MINUTES,
 )
 
+import math
+
 
 class GeocodeQuerySerializer(serializers.Serializer):
 
@@ -219,3 +221,27 @@ class RouteWeatherRequestSerializer(
     CheckpointRequestSerializer
 ):
     pass
+
+
+
+class RouteRiskRequestSerializer(
+    RouteWeatherRequestSerializer
+):
+
+    load_weight_lbs = serializers.FloatField(
+        required=True,
+        min_value=0,
+    )
+
+    def validate_load_weight_lbs(
+        self,
+        value,
+    ):
+
+        if not math.isfinite(value):
+
+            raise serializers.ValidationError(
+                "Load weight must be a finite number."
+            )
+
+        return value

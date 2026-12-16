@@ -1,3 +1,5 @@
+from enum import IntEnum
+
 
 # Geocoding configuration
 GEOCODE_CACHE_TIMEOUT = 60 * 60 * 24
@@ -92,3 +94,57 @@ WEATHER_HOURLY_VARIABLES = (
 MILLIMETERS_PER_INCH = 25.4
 
 CENTIMETERS_PER_INCH = 2.54
+
+
+
+class RiskLevel(IntEnum):
+
+    LOW = 0
+
+    MODERATE = 1
+
+    HIGH = 2
+
+    SEVERE = 3
+
+    NO_TRAVEL = 4
+
+
+RISK_LABELS = {
+    RiskLevel.LOW: "low",
+    RiskLevel.MODERATE: "moderate",
+    RiskLevel.HIGH: "high",
+    RiskLevel.SEVERE: "severe",
+    RiskLevel.NO_TRAVEL: "no_travel",
+}
+
+
+# Wind thresholds (mph)
+
+WIND_MODERATE_THRESHOLD = 25
+WIND_HIGH_THRESHOLD = 35
+WIND_SEVERE_THRESHOLD = 45
+WIND_NO_TRAVEL_THRESHOLD = 55
+
+
+# Rainfall thresholds (inches/hour)
+
+RAIN_MODERATE_THRESHOLD = 0.10
+RAIN_HIGH_THRESHOLD = 0.25
+RAIN_SEVERE_THRESHOLD = 0.50
+RAIN_NO_TRAVEL_THRESHOLD = 1.00
+
+
+# Snowfall thresholds (inches/hour)
+
+SNOW_MODERATE_THRESHOLD = 0.5
+SNOW_HIGH_THRESHOLD = 1.0
+SNOW_SEVERE_THRESHOLD = 2.0
+SNOW_NO_TRAVEL_THRESHOLD = 3.0
+
+
+# Truck load thresholds (lbs)
+
+LOAD_NO_TRAVEL_THRESHOLD = 30000
+
+LOAD_SEVERE_THRESHOLD = 40000

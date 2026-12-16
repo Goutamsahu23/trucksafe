@@ -198,3 +198,142 @@ export interface RouteWeatherResponse {
 
   warnings: string[]
 }
+
+
+
+
+export type RiskLevel =
+  | 'low'
+  | 'moderate'
+  | 'high'
+  | 'severe'
+  | 'no_travel'
+  | 'unknown'
+
+export type KnownRiskLevel = Exclude<
+  RiskLevel,
+  'unknown'
+>
+
+export type RiskScore = 0 | 1 | 2 | 3 | 4
+
+export interface RiskFactor {
+  level: KnownRiskLevel
+  score: RiskScore
+}
+
+export interface CheckpointRisk {
+  available: boolean
+
+  level: RiskLevel
+
+  score: RiskScore | null
+
+  factors: {
+    wind: RiskFactor | null
+
+    rain: RiskFactor | null
+
+    snow: RiskFactor | null
+
+    load: RiskFactor | null
+  }
+
+  reasons: string[]
+
+  warnings: string[]
+
+  no_travel: boolean
+}
+
+export interface RiskCheckpoint
+  extends WeatherCheckpoint {
+  risk: CheckpointRisk
+}
+
+export interface RiskSegment {
+  id: string
+
+  start_checkpoint_id: string
+
+  end_checkpoint_id: string
+
+  start_distance_miles: number
+
+  end_distance_miles: number
+
+  distance_miles: number
+
+  distance_meters: number
+
+  risk_level: RiskLevel
+
+  risk_score: RiskScore | null
+
+  weather_complete: boolean
+}
+
+export type RiskDistribution = Record<
+  RiskLevel,
+  number
+>
+
+export interface RouteRiskSummary {
+  risk_miles: RiskDistribution
+
+  risk_percentages: RiskDistribution
+
+  total_segment_miles: number
+
+  average_risk: number | null
+
+  known_average_risk: number | null
+
+  maximum_risk_score: RiskScore | null
+
+  maximum_risk_level: RiskLevel
+
+  unknown_checkpoint_count: number
+
+  has_no_travel_checkpoint: boolean
+
+  has_no_travel_segment: boolean
+
+  weather_complete: boolean
+
+  eligible_for_recommendation: boolean
+
+  exclusion_reasons: string[]
+}
+
+export interface RouteWithRisk
+  extends RouteWithWeather {
+  checkpoints: RiskCheckpoint[]
+
+  risk_segments: RiskSegment[]
+
+  risk_summary: RouteRiskSummary
+}
+
+export interface RouteRiskRequest
+  extends RouteWeatherRequest {
+  load_weight_lbs: number
+}
+
+export interface RouteRiskResponse {
+  origin: RouteLocation
+
+  destination: RouteLocation
+
+  checkpoint_interval_miles: CheckpointInterval
+
+  load_weight_lbs: number
+
+  route_count: number
+
+  eligible_route_count: number
+
+  routes: RouteWithRisk[]
+
+  warnings: string[]
+}
