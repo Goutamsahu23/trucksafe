@@ -43,7 +43,10 @@ def make_request(
     except httpx.TimeoutException:
         logger.warning("External API request timed out")
 
-        raise ExternalAPITimeout() from None
+        error = ExternalAPIError()
+        error.upstream_status = status_code
+
+        raise error from None
 
     except httpx.HTTPStatusError as exc:
         status_code = exc.response.status_code

@@ -25,3 +25,53 @@ export interface HealthResponse {
     count: number
     results: Location[]
   }
+
+
+
+export interface RouteLocation {
+  label?: string
+  latitude: number
+  longitude: number
+}
+
+export interface RouteGenerateRequest {
+  origin: RouteLocation
+  destination: RouteLocation
+}
+
+export type GeoJSONCoordinate = [
+  longitude: number,
+  latitude: number,
+]
+
+export interface RouteGeometry {
+  type: 'LineString'
+  coordinates: GeoJSONCoordinate[]
+}
+
+export interface RouteStep {
+  distance_meters: number
+  duration_seconds: number
+  instruction: string
+  name: string
+  way_points: number[]
+}
+
+export interface TruckRoute {
+  id: string
+  name: string
+  distance_meters: number
+  distance_miles: number
+  duration_seconds: number
+  duration_formatted: string
+  geometry: RouteGeometry
+  steps: RouteStep[]
+}
+
+export interface RouteGenerateResponse {
+  origin: RouteLocation
+  destination: RouteLocation
+  route_count: number
+  routes: TruckRoute[]
+  warnings: string[]
+}

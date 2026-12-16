@@ -27,3 +27,12 @@ class ExternalAPIConfigurationError(APIException):
     status_code = 503
     default_detail = "External service is not configured correctly."
     default_code = "external_api_configuration_error"
+
+
+class RouteNotFoundError(APIException):
+    status_code = 404
+    default_detail = (
+        "No suitable truck route could be found "
+        "between the selected locations."
+    )
+    default_code = "route_not_found"

@@ -4,6 +4,8 @@ import apiClient from './client'
 import type {
   HealthResponse,
   GeocodeResponse,
+  RouteGenerateRequest,
+  RouteGenerateResponse,
 } from '../types/api.types'
 
 export const routesApi = {
@@ -23,12 +25,21 @@ export const routesApi = {
       await apiClient.get<GeocodeResponse>(
         '/geocode/',
         {
-          params: {
-            query,
-            limit,
-          },
+          params: { query, limit },
           signal,
         },
+      )
+
+    return response.data
+  },
+
+  generateRoutes: async (
+    payload: RouteGenerateRequest,
+  ): Promise<RouteGenerateResponse> => {
+    const response =
+      await apiClient.post<RouteGenerateResponse>(
+        '/routes/generate/',
+        payload,
       )
 
     return response.data

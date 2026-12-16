@@ -8,6 +8,15 @@ from routes.serializers import GeocodeQuerySerializer
 from routes.services.geocoding_service import GeocodingService
 from routes.throttles import GeocodeRateThrottle
 
+
+from routes.serializers import RouteRequestSerializer
+
+from routes.services.routing_service import RoutingService
+
+from routes.throttles import RouteAnalysisRateThrottle
+
+from routes.constants import MAX_ROUTE_OPTIONS
+
 from rest_framework.decorators import (
     api_view,
     throttle_classes,
@@ -76,6 +85,55 @@ def geocode_search(request):
             "query": query,
             "count": len(results),
             "results": results,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+
+
+@api_view(["POST"])
+@throttle_classes([RouteAnalysisRateThrottle])
+def generate_routes(request):
+
+    serializer = RouteRequestSerializer(
+        data=request.data
+    )
+
+    serializer.is_valid(raise_exception=True)
+
+    origin = serializer.validated_data["origin"]
+
+    destination = serializer.validated_data[
+        "destination"
+    ]
+
+    routes = RoutingService.generate_routes(
+        origin=[
+            origin["longitude"],
+            origin["latitude"],
+        ],
+        destination=[
+            destination["longitude"],
+            destination["latitude"],
+        ],
+    )
+
+    warnings = []
+
+    if len(routes) < MAX_ROUTE_OPTIONS:
+        warnings.append(
+            f"Only {len(routes)} distinct truck "
+            "route(s) could be generated."
+        )
+
+    return Response(
+        {
+            "origin": origin,
+            "destination": destination,
+            "route_count": len(routes),
+            "routes": routes,
+            "warnings": warnings,
         },
         status=status.HTTP_200_OK,
     )
