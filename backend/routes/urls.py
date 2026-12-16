@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from .views import (
@@ -5,6 +6,7 @@ from .views import (
     geocode_search,
     generate_routes,
     generate_checkpoints,
+    generate_route_weather,
 )
 
 app_name = "routes"
@@ -15,19 +17,28 @@ urlpatterns = [
         health_check,
         name="health",
     ),
+
     path(
         "geocode/",
         geocode_search,
         name="geocode",
     ),
+
     path(
         "routes/generate/",
         generate_routes,
         name="generate-routes",
     ),
+
     path(
         "routes/checkpoints/",
         generate_checkpoints,
         name="generate-checkpoints",
+    ),
+
+    path(
+        "routes/weather/",
+        generate_route_weather,
+        name="generate-route-weather",
     ),
 ]

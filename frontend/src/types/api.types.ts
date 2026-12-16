@@ -131,3 +131,70 @@ export interface CheckpointResponse {
   routes: RouteWithCheckpoints[]
   warnings: string[]
 }
+
+
+
+export interface CheckpointWeather {
+  available: boolean
+
+  reason: string | null
+
+  wind_speed_mph: number | null
+
+  wind_gusts_mph: number | null
+
+  rainfall_inches_per_hour: number | null
+
+  snowfall_inches_per_hour: number | null
+
+  temperature_celsius: number | null
+
+  temperature_fahrenheit: number | null
+
+  weather_code: number | null
+
+  forecast_time: string | null
+
+  fetched_at: string | null
+}
+
+export interface WeatherCheckpoint
+  extends Checkpoint {
+  weather: CheckpointWeather
+}
+
+export interface WeatherCoverage {
+  total_checkpoints: number
+
+  available_checkpoints: number
+
+  missing_checkpoints: number
+
+  coverage_percentage: number
+
+  complete: boolean
+}
+
+export interface RouteWithWeather
+  extends RouteWithCheckpoints {
+  checkpoints: WeatherCheckpoint[]
+
+  weather_coverage: WeatherCoverage
+}
+
+export type RouteWeatherRequest =
+  CheckpointRequest
+
+export interface RouteWeatherResponse {
+  origin: RouteLocation
+
+  destination: RouteLocation
+
+  checkpoint_interval_miles: CheckpointInterval
+
+  route_count: number
+
+  routes: RouteWithWeather[]
+
+  warnings: string[]
+}

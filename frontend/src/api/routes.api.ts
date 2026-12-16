@@ -8,12 +8,16 @@ import type {
   RouteGenerateResponse,
   CheckpointRequest,
   CheckpointResponse,
+  RouteWeatherRequest,
+  RouteWeatherResponse,
 } from '../types/api.types'
 
 export const routesApi = {
   getHealth: async (): Promise<HealthResponse> => {
     const response =
-      await apiClient.get<HealthResponse>('/health/')
+      await apiClient.get<HealthResponse>(
+        '/health/',
+      )
 
     return response.data
   },
@@ -55,7 +59,19 @@ export const routesApi = {
         '/routes/checkpoints/',
         payload,
       )
-  
+
+    return response.data
+  },
+
+  generateRouteWeather: async (
+    payload: RouteWeatherRequest,
+  ): Promise<RouteWeatherResponse> => {
+    const response =
+      await apiClient.post<RouteWeatherResponse>(
+        '/routes/weather/',
+        payload,
+      )
+
     return response.data
   },
 }

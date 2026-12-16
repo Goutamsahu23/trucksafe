@@ -214,3 +214,8 @@ class CheckpointRequestSerializer(
             )
 
         return value
+
+class RouteWeatherRequestSerializer(
+    CheckpointRequestSerializer
+):
+    pass

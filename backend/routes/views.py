@@ -33,6 +33,14 @@ from routes.services.checkpoint_service import (
     CheckpointService,
 )
 
+from routes.serializers import (
+    RouteWeatherRequestSerializer,
+)
+
+from routes.services.weather_service import (
+    WeatherService,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -223,5 +231,104 @@ def generate_checkpoints(request):
 
             "warnings": warnings,
         },
+        status=status.HTTP_200_OK,
+    )
+
+
+
+
+@api_view(["POST"])
+@throttle_classes([RouteAnalysisRateThrottle])
+def generate_route_weather(request):
+
+    serializer = RouteWeatherRequestSerializer(
+        data=request.data
+    )
+
+    serializer.is_valid(
+        raise_exception=True
+    )
+
+    data = serializer.validated_data
+
+    origin = data["origin"]
+
+    destination = data["destination"]
+
+    departure_time = data["departure_time"]
+
+    interval_miles = data[
+        "checkpoint_interval_miles"
+    ]
+
+    routes = RoutingService.generate_routes(
+        origin=[
+            origin["longitude"],
+            origin["latitude"],
+        ],
+
+        destination=[
+            destination["longitude"],
+            destination["latitude"],
+        ],
+    )
+
+    routes_with_checkpoints = []
+
+    for route in routes:
+
+        checkpoint_data = (
+            CheckpointService.generate_checkpoints(
+                route=route,
+                departure_time=departure_time,
+                interval_miles=interval_miles,
+            )
+        )
+
+        routes_with_checkpoints.append({
+            **route,
+            **checkpoint_data,
+        })
+
+    weather_routes = WeatherService.enrich_routes(
+        routes_with_checkpoints
+    )
+
+    warnings = []
+
+    if len(weather_routes) < MAX_ROUTE_OPTIONS:
+
+        warnings.append(
+            f"Only {len(weather_routes)} distinct "
+            "truck route(s) could be generated."
+        )
+
+    for route in weather_routes:
+
+        coverage = route["weather_coverage"]
+
+        if not coverage["complete"]:
+
+            warnings.append(
+                f"{route['name']} has "
+                f"{coverage['missing_checkpoints']} "
+                "checkpoint(s) without valid weather data."
+            )
+
+    return Response(
+        {
+            "origin": origin,
+
+            "destination": destination,
+
+            "checkpoint_interval_miles": interval_miles,
+
+            "route_count": len(weather_routes),
+
+            "routes": weather_routes,
+
+            "warnings": warnings,
+        },
+
         status=status.HTTP_200_OK,
     )

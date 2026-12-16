@@ -47,3 +47,14 @@ class CheckpointGenerationError(APIException):
     )
 
     default_code = "checkpoint_generation_error"    
+
+
+class WeatherForecastError(APIException):
+
+    status_code = 502
+
+    default_detail = (
+        "Unable to retrieve valid weather forecast data."
+    )
+
+    default_code = "weather_forecast_error"

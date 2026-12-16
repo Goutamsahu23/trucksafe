@@ -65,3 +65,30 @@ DEPARTURE_PAST_TOLERANCE_MINUTES = 5
 
 # Floating-point distance tolerance
 DISTANCE_EPSILON_METERS = 0.01
+
+
+# Weather API configuration
+
+WEATHER_FORECAST_DAYS = 7
+
+WEATHER_BATCH_SIZE = 25
+
+WEATHER_MAX_CONCURRENT_REQUESTS = 3
+
+WEATHER_COORDINATE_PRECISION = 4
+
+WEATHER_HOURLY_VARIABLES = (
+    "temperature_2m",
+    "wind_speed_10m",
+    "wind_gusts_10m",
+    "rain",
+    "showers",
+    "snowfall",
+    "weather_code",
+)
+
+# Weather unit conversions
+
+MILLIMETERS_PER_INCH = 25.4
+
+CENTIMETERS_PER_INCH = 2.54
