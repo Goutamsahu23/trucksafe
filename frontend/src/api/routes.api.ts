@@ -6,6 +6,8 @@ import type {
   GeocodeResponse,
   RouteGenerateRequest,
   RouteGenerateResponse,
+  CheckpointRequest,
+  CheckpointResponse,
 } from '../types/api.types'
 
 export const routesApi = {
@@ -42,6 +44,18 @@ export const routesApi = {
         payload,
       )
 
+    return response.data
+  },
+
+  generateCheckpoints: async (
+    payload: CheckpointRequest,
+  ): Promise<CheckpointResponse> => {
+    const response =
+      await apiClient.post<CheckpointResponse>(
+        '/routes/checkpoints/',
+        payload,
+      )
+  
     return response.data
   },
 }

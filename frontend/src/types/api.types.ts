@@ -75,3 +75,59 @@ export interface RouteGenerateResponse {
   routes: TruckRoute[]
   warnings: string[]
 }
+
+
+
+export type CheckpointInterval = 10 | 25 | 50
+
+export type CheckpointType =
+  | 'origin'
+  | 'intermediate'
+  | 'destination'
+
+export type ETAMethod =
+  | 'route_steps'
+  | 'distance_proportional'
+
+export interface Checkpoint {
+  id: string
+  index: number
+  type: CheckpointType
+
+  latitude: number
+  longitude: number
+
+  distance_meters: number
+  distance_miles: number
+
+  segment_distance_meters: number
+  segment_distance_miles: number
+
+  elapsed_seconds: number
+  eta: string
+}
+
+export interface CheckpointRequest
+  extends RouteGenerateRequest {
+  departure_time: string
+  checkpoint_interval_miles?: CheckpointInterval
+}
+
+export interface RouteWithCheckpoints
+  extends TruckRoute {
+  checkpoint_interval_miles: CheckpointInterval
+  checkpoint_count: number
+  eta_method: ETAMethod
+  departure_time: string
+  arrival_time: string
+  checkpoints: Checkpoint[]
+}
+
+export interface CheckpointResponse {
+  origin: RouteLocation
+  destination: RouteLocation
+  checkpoint_interval_miles: CheckpointInterval
+  route_count: number
+  routes: RouteWithCheckpoints[]
+  warnings: string[]
+}
