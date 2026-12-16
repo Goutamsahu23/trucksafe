@@ -445,3 +445,66 @@ export interface EvaluatedRoute
 
   recommendation: RouteRecommendation
 }
+
+
+
+export interface HeatmapPoint {
+  id: string
+
+  latitude: number
+
+  longitude: number
+}
+
+export interface HeatmapFrame {
+  hour: number
+
+  forecast_time: string
+
+  risk_scores: (RiskScore | null)[]
+
+  available_points: number
+
+  missing_points: number
+
+  complete: boolean
+}
+
+export interface CorridorGeometry {
+  type: 'Polygon' | 'MultiPolygon'
+
+  coordinates: number[][][] | number[][][][]
+}
+
+export type WeatherCorridorRequest =
+  RouteRiskRequest
+
+export interface WeatherCorridorResponse {
+  origin: RouteLocation
+
+  destination: RouteLocation
+
+  route_count: number
+
+  departure_time: string
+
+  load_weight_lbs: number
+
+  buffer_miles: number
+
+  grid_spacing_miles: number
+
+  point_count: number
+
+  forecast_hours: number
+
+  frame_count: number
+
+  corridor_geometry: CorridorGeometry
+
+  points: HeatmapPoint[]
+
+  frames: HeatmapFrame[]
+
+  warnings: string[]
+}

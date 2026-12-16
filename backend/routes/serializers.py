@@ -245,3 +245,9 @@ class RouteRiskRequestSerializer(
             )
 
         return value
+
+
+class WeatherCorridorRequestSerializer(
+    RouteRiskRequestSerializer
+):
+    pass

@@ -53,6 +53,19 @@ from routes.services.recommendation_service import (
     RecommendationService,
 )
 
+
+from routes.serializers import (
+    WeatherCorridorRequestSerializer,
+)
+
+from routes.services.heatmap_service import (
+    HeatmapService,
+)
+
+from routes.throttles import (
+    WeatherCorridorRateThrottle,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -512,6 +525,77 @@ def generate_route_risk(request):
             "warnings": list(
                 dict.fromkeys(warnings)
             ),
+        },
+
+        status=status.HTTP_200_OK,
+    )
+
+
+
+@api_view(["POST"])
+@throttle_classes([WeatherCorridorRateThrottle])
+def generate_weather_corridor(request):
+
+    serializer = WeatherCorridorRequestSerializer(
+        data=request.data
+    )
+
+    serializer.is_valid(
+        raise_exception=True
+    )
+
+    data = serializer.validated_data
+
+    origin = data["origin"]
+
+    destination = data["destination"]
+
+    departure_time = data["departure_time"]
+
+    load_weight_lbs = data["load_weight_lbs"]
+
+    routes = RoutingService.generate_routes(
+        origin=[
+            origin["longitude"],
+            origin["latitude"],
+        ],
+
+        destination=[
+            destination["longitude"],
+            destination["latitude"],
+        ],
+    )
+
+    corridor = HeatmapService.generate_corridor(
+        routes=routes,
+
+        departure_time=departure_time,
+
+        load_weight_lbs=load_weight_lbs,
+    )
+
+    warnings = list(
+        corridor["warnings"]
+    )
+
+    if len(routes) < MAX_ROUTE_OPTIONS:
+
+        warnings.append(
+            f"Only {len(routes)} distinct "
+            "truck route(s) could be generated."
+        )
+
+    return Response(
+        {
+            "origin": origin,
+
+            "destination": destination,
+
+            "route_count": len(routes),
+
+            **corridor,
+
+            "warnings": warnings,
         },
 
         status=status.HTTP_200_OK,

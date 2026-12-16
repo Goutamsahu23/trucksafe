@@ -58,3 +58,15 @@ class WeatherForecastError(APIException):
     )
 
     default_code = "weather_forecast_error"
+
+
+
+class WeatherCorridorError(APIException):
+
+    status_code = 422
+
+    default_detail = (
+        "Unable to generate the weather corridor."
+    )
+
+    default_code = "weather_corridor_error"

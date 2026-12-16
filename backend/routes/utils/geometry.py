@@ -1,8 +1,8 @@
 
 from pyproj import Geod, CRS, Transformer
 
-from shapely.geometry import LineString
-from shapely.ops import transform
+from shapely.geometry import LineString, Point
+from shapely.ops import transform,  unary_union
 
 from bisect import bisect_left
 import math
@@ -273,4 +273,110 @@ def get_coordinate_at_distance(
         coordinates[start_index],
         coordinates[end_index],
         fraction,
+    )
+
+
+
+
+def create_local_transformers(
+    longitude: float,
+    latitude: float,
+):
+
+    geographic_crs = CRS.from_epsg(4326)
+
+    projected_crs = CRS.from_proj4(
+        f"+proj=aeqd "
+        f"+lat_0={latitude} "
+        f"+lon_0={longitude} "
+        "+datum=WGS84 "
+        "+units=m "
+        "+no_defs"
+    )
+
+    forward = Transformer.from_crs(
+        geographic_crs,
+        projected_crs,
+        always_xy=True,
+    )
+
+    inverse = Transformer.from_crs(
+        projected_crs,
+        geographic_crs,
+        always_xy=True,
+    )
+
+    return forward, inverse
+
+
+def create_route_corridor(
+    routes: list[dict],
+    buffer_meters: float,
+):
+
+    if not routes:
+        raise ValueError("No routes provided.")
+
+    route_lines = []
+
+    for route in routes:
+
+        coordinates = route.get(
+            "geometry", {}
+        ).get("coordinates", [])
+
+        if len(coordinates) < 2:
+
+            raise ValueError(
+                "Invalid route geometry."
+            )
+
+        line = LineString(coordinates)
+
+        if line.is_empty or line.length == 0:
+
+            raise ValueError(
+                "Route geometry has zero length."
+            )
+
+        route_lines.append(line)
+
+    combined_lines = unary_union(
+        route_lines
+    )
+
+    center = combined_lines.centroid
+
+    forward, inverse = (
+        create_local_transformers(
+            longitude=center.x,
+            latitude=center.y,
+        )
+    )
+
+    projected_lines = [
+        transform(
+            forward.transform,
+            line,
+        )
+
+        for line in route_lines
+    ]
+
+    corridor = unary_union([
+        line.buffer(buffer_meters)
+
+        for line in projected_lines
+    ])
+
+    if corridor.is_empty:
+
+        raise ValueError(
+            "Unable to generate route corridor."
+        )
+
+    return (
+        corridor,
+        projected_lines,
+        inverse,
     )
