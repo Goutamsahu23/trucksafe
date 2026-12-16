@@ -148,3 +148,24 @@ SNOW_NO_TRAVEL_THRESHOLD = 3.0
 LOAD_NO_TRAVEL_THRESHOLD = 30000
 
 LOAD_SEVERE_THRESHOLD = 40000
+
+
+RECOMMENDATION_CRITERIA = (
+    "severe_miles",
+    "high_miles",
+    "average_risk",
+    "duration_seconds",
+)
+
+RECOMMENDATION_CRITERIA_LABELS = {
+    "severe_miles": "Fewest severe-risk miles",
+    "high_miles": "Fewest high-risk miles",
+    "average_risk": "Lowest average risk score",
+    "duration_seconds": "Shortest travel time",
+}
+
+RECOMMENDATION_STATUS_AVAILABLE = "recommended"
+
+RECOMMENDATION_STATUS_UNAVAILABLE = "no_eligible_route"
+
+RECOMMENDATION_STATUS_NO_ROUTES = "no_routes"

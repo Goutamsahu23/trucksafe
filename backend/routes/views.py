@@ -49,6 +49,10 @@ from routes.services.risk_service import (
     RiskService,
 )
 
+from routes.services.recommendation_service import (
+    RecommendationService,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -343,6 +347,7 @@ def generate_route_weather(request):
 
 
 
+
 @api_view(["POST"])
 @throttle_classes([RouteAnalysisRateThrottle])
 def generate_route_risk(request):
@@ -413,7 +418,7 @@ def generate_route_risk(request):
         routes_with_checkpoints
     )
 
-    # Step 4: Evaluate weather and load risks.
+    # Step 4: Evaluate route risks.
 
     risk_routes = RiskService.evaluate_routes(
         routes=weather_routes,
@@ -421,44 +426,58 @@ def generate_route_risk(request):
         load_weight_lbs=load_weight_lbs,
     )
 
+    # Step 5: Rank and recommend routes.
+
+    result = RecommendationService.recommend_routes(
+        risk_routes
+    )
+
+    evaluated_routes = result["routes"]
+
+    recommendation = result["recommendation"]
+
     warnings = []
 
-    if len(risk_routes) < MAX_ROUTE_OPTIONS:
+    if len(evaluated_routes) < MAX_ROUTE_OPTIONS:
 
         warnings.append(
-            f"Only {len(risk_routes)} distinct "
+            f"Only {len(evaluated_routes)} distinct "
             "truck route(s) could be generated."
         )
 
-    eligible_count = 0
-
-    for route in risk_routes:
-
-        summary = route["risk_summary"]
+    for route in evaluated_routes:
 
         route_name = route.get(
             "name",
-            route.get("id", "Route"),
+            route["id"],
         )
 
-        if summary["eligible_for_recommendation"]:
+        route_recommendation = route[
+            "recommendation"
+        ]
 
-            eligible_count += 1
+        for reason in route_recommendation[
+            "exclusion_reasons"
+        ]:
 
-        else:
+            warnings.append(
+                f"{route_name}: {reason}"
+            )
 
-            for reason in summary["exclusion_reasons"]:
-
-                warnings.append(
-                    f"{route_name}: {reason}"
-                )
-
-    if eligible_count == 0:
+    if recommendation[
+        "recommended_route_id"
+    ] is None:
 
         warnings.append(
-            "No route meets the minimum "
-            "recommendation eligibility requirements."
+            recommendation["explanation"]
         )
+
+    warnings.append(
+        "Recommendations are based on sampled "
+        "weather forecasts and project-defined "
+        "risk rules. Always verify official road "
+        "conditions and weather advisories."
+    )
 
     return Response(
         {
@@ -466,17 +485,33 @@ def generate_route_risk(request):
 
             "destination": destination,
 
-            "checkpoint_interval_miles": interval_miles,
+            "departure_time": (
+                departure_time.isoformat()
+            ),
+
+            "checkpoint_interval_miles": (
+                interval_miles
+            ),
 
             "load_weight_lbs": load_weight_lbs,
 
-            "route_count": len(risk_routes),
+            "route_count": len(evaluated_routes),
 
-            "eligible_route_count": eligible_count,
+            "eligible_route_count": recommendation[
+                "eligible_route_count"
+            ],
 
-            "routes": risk_routes,
+            "recommended_route_id": recommendation[
+                "recommended_route_id"
+            ],
 
-            "warnings": warnings,
+            "routes": evaluated_routes,
+
+            "recommendation": recommendation,
+
+            "warnings": list(
+                dict.fromkeys(warnings)
+            ),
         },
 
         status=status.HTTP_200_OK,

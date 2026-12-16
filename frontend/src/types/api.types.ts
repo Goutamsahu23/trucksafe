@@ -320,10 +320,13 @@ export interface RouteRiskRequest
   load_weight_lbs: number
 }
 
+
 export interface RouteRiskResponse {
   origin: RouteLocation
 
   destination: RouteLocation
+
+  departure_time: string
 
   checkpoint_interval_miles: CheckpointInterval
 
@@ -333,7 +336,112 @@ export interface RouteRiskResponse {
 
   eligible_route_count: number
 
-  routes: RouteWithRisk[]
+  recommended_route_id: string | null
+
+  routes: EvaluatedRoute[]
+
+  recommendation: RecommendationResult
 
   warnings: string[]
+}
+
+
+
+
+export type RecommendationCriterion =
+  | 'severe_miles'
+  | 'high_miles'
+  | 'average_risk'
+  | 'duration_seconds'
+
+export type DecidingCriterion =
+  | RecommendationCriterion
+  | 'only_eligible_route'
+  | 'equal_metrics'
+
+export type RecommendationStatus =
+  | 'recommended'
+  | 'no_eligible_route'
+  | 'no_routes'
+
+export interface RankingMetrics {
+  severe_miles: number | null
+
+  high_miles: number | null
+
+  average_risk: number | null
+
+  duration_seconds: number | null
+}
+
+export interface RouteRecommendation {
+  eligible: boolean
+
+  rank: number | null
+
+  is_recommended: boolean
+
+  is_fastest: boolean
+
+  exclusion_reasons: string[]
+
+  ranking_metrics: RankingMetrics
+}
+
+export interface RecommendationCriterionInfo {
+  priority: number
+
+  key: RecommendationCriterion
+
+  label: string
+}
+
+export interface FastestRouteComparison {
+  fastest_route_id: string
+
+  same_as_fastest: boolean
+
+  fastest_route_eligible: boolean
+
+  additional_duration_seconds: number
+
+  additional_duration_minutes: number
+
+  additional_distance_miles: number | null
+
+  severe_miles_saved: number | null
+
+  high_miles_saved: number | null
+
+  average_risk_reduction: number | null
+}
+
+export interface RecommendationResult {
+  status: RecommendationStatus
+
+  recommended_route_id: string | null
+
+  fastest_route_id: string | null
+
+  eligible_route_count: number
+
+  excluded_route_count: number
+
+  ranked_route_ids: string[]
+
+  criteria: RecommendationCriterionInfo[]
+
+  deciding_criterion: DecidingCriterion | null
+
+  explanation: string
+
+  comparison_with_fastest:
+    | FastestRouteComparison
+    | null
+}
+
+export interface EvaluatedRoute
+  extends RouteWithRisk {
+
+  recommendation: RouteRecommendation
 }

@@ -48,4 +48,10 @@ urlpatterns = [
         generate_route_risk,
         name="generate-route-risk",
     ),
+
+    path(
+        "routes/recommend/",
+        generate_route_risk,
+        name="recommend-routes",
+    ),
 ]
