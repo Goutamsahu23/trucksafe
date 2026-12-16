@@ -4,6 +4,7 @@ from .views import (
     health_check,
     geocode_search,
     generate_routes,
+    generate_checkpoints,
 )
 
 app_name = "routes"
@@ -23,5 +24,10 @@ urlpatterns = [
         "routes/generate/",
         generate_routes,
         name="generate-routes",
+    ),
+    path(
+        "routes/checkpoints/",
+        generate_checkpoints,
+        name="generate-checkpoints",
     ),
 ]

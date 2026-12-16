@@ -4,6 +4,9 @@ from pyproj import Geod, CRS, Transformer
 from shapely.geometry import LineString
 from shapely.ops import transform
 
+from bisect import bisect_left
+import math
+
 from routes.constants import (
     ROUTE_OVERLAP_BUFFER_METERS,
     ROUTE_OVERLAP_THRESHOLD,
@@ -149,3 +152,125 @@ def are_routes_duplicate(
     )
 
     return overlap >= ROUTE_OVERLAP_THRESHOLD
+
+
+
+
+def calculate_cumulative_distances(
+    coordinates: list,
+) -> list[float]:
+
+    if len(coordinates) < 2:
+        raise ValueError(
+            "Route geometry requires at least two points."
+        )
+
+    for coordinate in coordinates:
+
+        if len(coordinate) < 2:
+            raise ValueError("Invalid route coordinate.")
+
+        longitude, latitude = coordinate[:2]
+
+        if (
+            not math.isfinite(longitude)
+            or not math.isfinite(latitude)
+            or not -180 <= longitude <= 180
+            or not -90 <= latitude <= 90
+        ):
+            raise ValueError("Invalid route coordinate.")
+
+    cumulative_distances = [0.0]
+
+    for index in range(1, len(coordinates)):
+
+        segment_distance = calculate_distance_meters(
+            coordinates[index - 1],
+            coordinates[index],
+        )
+
+        cumulative_distances.append(
+            cumulative_distances[-1]
+            + segment_distance
+        )
+
+    return cumulative_distances
+
+
+def interpolate_coordinate(
+    start: list,
+    end: list,
+    fraction: float,
+) -> list[float]:
+
+    if fraction <= 0:
+        return list(start[:2])
+
+    if fraction >= 1:
+        return list(end[:2])
+
+    bearing, _, distance = GEOD.inv(
+        start[0],
+        start[1],
+        end[0],
+        end[1],
+    )
+
+    if distance == 0:
+        return list(start[:2])
+
+    longitude, latitude, _ = GEOD.fwd(
+        start[0],
+        start[1],
+        bearing,
+        distance * fraction,
+    )
+
+    return [longitude, latitude]
+
+
+def get_coordinate_at_distance(
+    coordinates: list,
+    cumulative_distances: list[float],
+    target_distance: float,
+) -> list[float]:
+
+    total_distance = cumulative_distances[-1]
+
+    if target_distance <= 0:
+        return list(coordinates[0][:2])
+
+    if target_distance >= total_distance:
+        return list(coordinates[-1][:2])
+
+    end_index = bisect_left(
+        cumulative_distances,
+        target_distance,
+    )
+
+    start_index = end_index - 1
+
+    start_distance = cumulative_distances[
+        start_index
+    ]
+
+    end_distance = cumulative_distances[
+        end_index
+    ]
+
+    segment_distance = (
+        end_distance - start_distance
+    )
+
+    if segment_distance <= 0:
+        return list(coordinates[end_index][:2])
+
+    fraction = (
+        target_distance - start_distance
+    ) / segment_distance
+
+    return interpolate_coordinate(
+        coordinates[start_index],
+        coordinates[end_index],
+        fraction,
+    )

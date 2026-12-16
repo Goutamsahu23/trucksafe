@@ -15,6 +15,20 @@ from routes.constants import (
 )
 
 
+from datetime import timedelta
+
+from django.utils import timezone
+
+from django.utils.dateparse import parse_datetime
+
+from routes.constants import (
+    CHECKPOINT_INTERVALS,
+    DEFAULT_CHECKPOINT_INTERVAL,
+    MAX_DEPARTURE_DAYS,
+    DEPARTURE_PAST_TOLERANCE_MINUTES,
+)
+
+
 class GeocodeQuerySerializer(serializers.Serializer):
 
     query = serializers.CharField(
@@ -127,3 +141,76 @@ class RouteRequestSerializer(serializers.Serializer):
             )
 
         return data
+
+
+
+class TimezoneAwareDateTimeField(
+    serializers.DateTimeField
+):
+
+    def to_internal_value(self, value):
+
+        if isinstance(value, str):
+
+            try:
+                parsed = parse_datetime(value)
+
+            except ValueError:
+                raise serializers.ValidationError(
+                    "Invalid departure datetime."
+                ) from None
+
+            if parsed is not None and (
+                parsed.tzinfo is None
+                or parsed.utcoffset() is None
+            ):
+                raise serializers.ValidationError(
+                    "Departure time must include "
+                    "a timezone offset or Z."
+                )
+
+        return super().to_internal_value(value)
+
+
+class CheckpointRequestSerializer(
+    RouteRequestSerializer
+):
+
+    departure_time = TimezoneAwareDateTimeField(
+        required=True
+    )
+
+    checkpoint_interval_miles = (
+        serializers.ChoiceField(
+            choices=CHECKPOINT_INTERVALS,
+            default=DEFAULT_CHECKPOINT_INTERVAL,
+            required=False,
+        )
+    )
+
+    def validate_departure_time(self, value):
+
+        now = timezone.now()
+
+        minimum_time = now - timedelta(
+            minutes=DEPARTURE_PAST_TOLERANCE_MINUTES
+        )
+
+        maximum_time = now + timedelta(
+            days=MAX_DEPARTURE_DAYS
+        )
+
+        if value < minimum_time:
+
+            raise serializers.ValidationError(
+                "Departure time cannot be in the past."
+            )
+
+        if value > maximum_time:
+
+            raise serializers.ValidationError(
+                f"Departure time cannot be more than "
+                f"{MAX_DEPARTURE_DAYS} days in advance."
+            )
+
+        return value

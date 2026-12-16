@@ -51,3 +51,17 @@ ROUTE_OVERLAP_BUFFER_METERS = 500
 
 # Routing request limits
 MAX_ROUTE_DISTANCE_MILES = 2000
+
+
+# Checkpoint configuration
+DEFAULT_CHECKPOINT_INTERVAL = 25
+
+MAX_CHECKPOINTS_PER_ROUTE = 250
+
+# Departure time validation
+MAX_DEPARTURE_DAYS = 5
+
+DEPARTURE_PAST_TOLERANCE_MINUTES = 5
+
+# Floating-point distance tolerance
+DISTANCE_EPSILON_METERS = 0.01

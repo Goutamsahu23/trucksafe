@@ -24,6 +24,15 @@ from rest_framework.decorators import (
 from rest_framework.response import Response
 from rest_framework import status
 
+
+from routes.serializers import (
+    CheckpointRequestSerializer,
+)
+
+from routes.services.checkpoint_service import (
+    CheckpointService,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -133,6 +142,85 @@ def generate_routes(request):
             "destination": destination,
             "route_count": len(routes),
             "routes": routes,
+            "warnings": warnings,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+
+@api_view(["POST"])
+@throttle_classes([RouteAnalysisRateThrottle])
+def generate_checkpoints(request):
+
+    serializer = CheckpointRequestSerializer(
+        data=request.data
+    )
+
+    serializer.is_valid(raise_exception=True)
+
+    data = serializer.validated_data
+
+    origin = data["origin"]
+
+    destination = data["destination"]
+
+    departure_time = data["departure_time"]
+
+    interval_miles = data[
+        "checkpoint_interval_miles"
+    ]
+
+    routes = RoutingService.generate_routes(
+        origin=[
+            origin["longitude"],
+            origin["latitude"],
+        ],
+        destination=[
+            destination["longitude"],
+            destination["latitude"],
+        ],
+    )
+
+    enriched_routes = []
+
+    for route in routes:
+
+        checkpoint_data = (
+            CheckpointService.generate_checkpoints(
+                route=route,
+                departure_time=departure_time,
+                interval_miles=interval_miles,
+            )
+        )
+
+        enriched_routes.append({
+            **route,
+            **checkpoint_data,
+        })
+
+    warnings = []
+
+    if len(enriched_routes) < MAX_ROUTE_OPTIONS:
+
+        warnings.append(
+            f"Only {len(enriched_routes)} distinct "
+            "truck route(s) could be generated."
+        )
+
+    return Response(
+        {
+            "origin": origin,
+            "destination": destination,
+
+            "checkpoint_interval_miles": (
+                interval_miles
+            ),
+
+            "route_count": len(enriched_routes),
+
+            "routes": enriched_routes,
+
             "warnings": warnings,
         },
         status=status.HTTP_200_OK,

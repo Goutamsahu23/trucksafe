@@ -36,3 +36,14 @@ class RouteNotFoundError(APIException):
         "between the selected locations."
     )
     default_code = "route_not_found"
+
+
+class CheckpointGenerationError(APIException):
+    status_code = 422
+
+    default_detail = (
+        "Unable to generate checkpoints "
+        "for the selected route."
+    )
+
+    default_code = "checkpoint_generation_error"    
