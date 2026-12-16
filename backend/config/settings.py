@@ -204,7 +204,7 @@ ORS_API_KEY = os.getenv("ORS_API_KEY", "")
 
 ORS_BASE_URL = os.getenv(
     "ORS_BASE_URL",
-    "https://api.openrouteservice.org",
+    "https://api.heigit.org",
 )
 
 # Open-Meteo
