@@ -186,3 +186,21 @@ HEATMAP_GRID_GROWTH_FACTOR = 1.25
 HEATMAP_MAX_GRID_ATTEMPTS = 20
 
 HEATMAP_CACHE_TIMEOUT = 60 * 15
+
+
+# Analysis API configuration
+
+ANALYSIS_VERSION = "1.0.0"
+
+ANALYSIS_SAFETY_WARNING = (
+    "Recommendations are based on sampled "
+    "weather forecasts and project-defined "
+    "risk rules. Always verify official road "
+    "conditions and weather advisories."
+)
+
+ANALYSIS_ETA_WARNING = (
+    "Estimated travel times do not include "
+    "mandatory rest periods, unexpected traffic, "
+    "or weather-related delays."
+)

@@ -1,32 +1,44 @@
+
+// ======================================================
+// Health Check
+// ======================================================
+
 export interface HealthResponse {
-    status: 'healthy' | 'unhealthy'
-    service: string
-    version?: string
-    database: 'connected' | 'disconnected'
-    timestamp: string
-  }
+  status: 'healthy' | 'unhealthy'
+  service: string
+  version?: string
+  database: 'connected' | 'disconnected'
+  timestamp: string
+}
 
 
-  export interface Location {
-    id: string | null
-    name: string
-    label: string
-    latitude: number
-    longitude: number
-    country: string | null
-    region: string | null
-    locality: string | null
-    postal_code: string | null
-    confidence: number | null
-  }
-  
-  export interface GeocodeResponse {
-    query: string
-    count: number
-    results: Location[]
-  }
+// ======================================================
+// Geocoding
+// ======================================================
+
+export interface Location {
+  id: string | null
+  name: string
+  label: string
+  latitude: number
+  longitude: number
+  country: string | null
+  region: string | null
+  locality: string | null
+  postal_code: string | null
+  confidence: number | null
+}
+
+export interface GeocodeResponse {
+  query: string
+  count: number
+  results: Location[]
+}
 
 
+// ======================================================
+// Truck Routing
+// ======================================================
 
 export interface RouteLocation {
   label?: string
@@ -77,6 +89,9 @@ export interface RouteGenerateResponse {
 }
 
 
+// ======================================================
+// Checkpoint Generation and ETA
+// ======================================================
 
 export type CheckpointInterval = 10 | 25 | 50
 
@@ -133,6 +148,9 @@ export interface CheckpointResponse {
 }
 
 
+// ======================================================
+// Weather Forecast
+// ======================================================
 
 export interface CheckpointWeather {
   available: boolean
@@ -140,21 +158,17 @@ export interface CheckpointWeather {
   reason: string | null
 
   wind_speed_mph: number | null
-
   wind_gusts_mph: number | null
 
   rainfall_inches_per_hour: number | null
-
   snowfall_inches_per_hour: number | null
 
   temperature_celsius: number | null
-
   temperature_fahrenheit: number | null
 
   weather_code: number | null
 
   forecast_time: string | null
-
   fetched_at: string | null
 }
 
@@ -165,20 +179,15 @@ export interface WeatherCheckpoint
 
 export interface WeatherCoverage {
   total_checkpoints: number
-
   available_checkpoints: number
-
   missing_checkpoints: number
-
   coverage_percentage: number
-
   complete: boolean
 }
 
 export interface RouteWithWeather
   extends RouteWithCheckpoints {
   checkpoints: WeatherCheckpoint[]
-
   weather_coverage: WeatherCoverage
 }
 
@@ -187,20 +196,17 @@ export type RouteWeatherRequest =
 
 export interface RouteWeatherResponse {
   origin: RouteLocation
-
   destination: RouteLocation
-
   checkpoint_interval_miles: CheckpointInterval
-
   route_count: number
-
   routes: RouteWithWeather[]
-
   warnings: string[]
 }
 
 
-
+// ======================================================
+// Risk Calculation
+// ======================================================
 
 export type RiskLevel =
   | 'low'
@@ -226,21 +232,16 @@ export interface CheckpointRisk {
   available: boolean
 
   level: RiskLevel
-
   score: RiskScore | null
 
   factors: {
     wind: RiskFactor | null
-
     rain: RiskFactor | null
-
     snow: RiskFactor | null
-
     load: RiskFactor | null
   }
 
   reasons: string[]
-
   warnings: string[]
 
   no_travel: boolean
@@ -255,19 +256,15 @@ export interface RiskSegment {
   id: string
 
   start_checkpoint_id: string
-
   end_checkpoint_id: string
 
   start_distance_miles: number
-
   end_distance_miles: number
 
   distance_miles: number
-
   distance_meters: number
 
   risk_level: RiskLevel
-
   risk_score: RiskScore | null
 
   weather_complete: boolean
@@ -280,23 +277,19 @@ export type RiskDistribution = Record<
 
 export interface RouteRiskSummary {
   risk_miles: RiskDistribution
-
   risk_percentages: RiskDistribution
 
   total_segment_miles: number
 
   average_risk: number | null
-
   known_average_risk: number | null
 
   maximum_risk_score: RiskScore | null
-
   maximum_risk_level: RiskLevel
 
   unknown_checkpoint_count: number
 
   has_no_travel_checkpoint: boolean
-
   has_no_travel_segment: boolean
 
   weather_complete: boolean
@@ -309,9 +302,7 @@ export interface RouteRiskSummary {
 export interface RouteWithRisk
   extends RouteWithWeather {
   checkpoints: RiskCheckpoint[]
-
   risk_segments: RiskSegment[]
-
   risk_summary: RouteRiskSummary
 }
 
@@ -321,32 +312,9 @@ export interface RouteRiskRequest
 }
 
 
-export interface RouteRiskResponse {
-  origin: RouteLocation
-
-  destination: RouteLocation
-
-  departure_time: string
-
-  checkpoint_interval_miles: CheckpointInterval
-
-  load_weight_lbs: number
-
-  route_count: number
-
-  eligible_route_count: number
-
-  recommended_route_id: string | null
-
-  routes: EvaluatedRoute[]
-
-  recommendation: RecommendationResult
-
-  warnings: string[]
-}
-
-
-
+// ======================================================
+// Route Recommendation
+// ======================================================
 
 export type RecommendationCriterion =
   | 'severe_miles'
@@ -366,21 +334,16 @@ export type RecommendationStatus =
 
 export interface RankingMetrics {
   severe_miles: number | null
-
   high_miles: number | null
-
   average_risk: number | null
-
   duration_seconds: number | null
 }
 
 export interface RouteRecommendation {
   eligible: boolean
-
   rank: number | null
 
   is_recommended: boolean
-
   is_fastest: boolean
 
   exclusion_reasons: string[]
@@ -390,9 +353,7 @@ export interface RouteRecommendation {
 
 export interface RecommendationCriterionInfo {
   priority: number
-
   key: RecommendationCriterion
-
   label: string
 }
 
@@ -400,17 +361,14 @@ export interface FastestRouteComparison {
   fastest_route_id: string
 
   same_as_fastest: boolean
-
   fastest_route_eligible: boolean
 
   additional_duration_seconds: number
-
   additional_duration_minutes: number
 
   additional_distance_miles: number | null
 
   severe_miles_saved: number | null
-
   high_miles_saved: number | null
 
   average_risk_reduction: number | null
@@ -420,11 +378,9 @@ export interface RecommendationResult {
   status: RecommendationStatus
 
   recommended_route_id: string | null
-
   fastest_route_id: string | null
 
   eligible_route_count: number
-
   excluded_route_count: number
 
   ranked_route_ids: string[]
@@ -442,29 +398,49 @@ export interface RecommendationResult {
 
 export interface EvaluatedRoute
   extends RouteWithRisk {
-
   recommendation: RouteRecommendation
 }
 
+export interface RouteRiskResponse {
+  origin: RouteLocation
+  destination: RouteLocation
 
+  departure_time: string
+
+  checkpoint_interval_miles: CheckpointInterval
+
+  load_weight_lbs: number
+
+  route_count: number
+  eligible_route_count: number
+
+  recommended_route_id: string | null
+
+  routes: EvaluatedRoute[]
+
+  recommendation: RecommendationResult
+
+  warnings: string[]
+}
+
+
+// ======================================================
+// Weather Corridor and Heatmap
+// ======================================================
 
 export interface HeatmapPoint {
   id: string
-
   latitude: number
-
   longitude: number
 }
 
 export interface HeatmapFrame {
   hour: number
-
   forecast_time: string
 
   risk_scores: (RiskScore | null)[]
 
   available_points: number
-
   missing_points: number
 
   complete: boolean
@@ -481,30 +457,50 @@ export type WeatherCorridorRequest =
 
 export interface WeatherCorridorResponse {
   origin: RouteLocation
-
   destination: RouteLocation
 
   route_count: number
 
   departure_time: string
-
   load_weight_lbs: number
 
   buffer_miles: number
-
   grid_spacing_miles: number
 
   point_count: number
 
   forecast_hours: number
-
   frame_count: number
 
   corridor_geometry: CorridorGeometry
 
   points: HeatmapPoint[]
-
   frames: HeatmapFrame[]
 
   warnings: string[]
+}
+
+
+// ======================================================
+// Complete Route Analysis
+// ======================================================
+
+export interface AnalysisMetadata {
+  analysis_version: string
+  generated_at: string
+  processing_time_ms: number
+}
+
+export type RouteAnalysisRequest =
+  RouteRiskRequest
+
+export type RouteAnalysisRecommendation =
+  RecommendationResult
+
+export type AnalyzedRoute =
+  EvaluatedRoute
+
+export interface RouteAnalysisResponse
+  extends RouteRiskResponse {
+  metadata: AnalysisMetadata
 }

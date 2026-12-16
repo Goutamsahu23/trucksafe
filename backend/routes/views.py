@@ -4,105 +4,103 @@ import logging
 from django.db import connection, DatabaseError
 from django.utils import timezone
 
-from routes.serializers import GeocodeQuerySerializer
-from routes.services.geocoding_service import GeocodingService
-from routes.throttles import GeocodeRateThrottle
-
-
-from routes.serializers import RouteRequestSerializer
-
-from routes.services.routing_service import RoutingService
-
-from routes.throttles import RouteAnalysisRateThrottle
-
-from routes.constants import MAX_ROUTE_OPTIONS
-
 from rest_framework.decorators import (
     api_view,
     throttle_classes,
 )
+
 from rest_framework.response import Response
 from rest_framework import status
 
-
 from routes.serializers import (
+    GeocodeQuerySerializer,
+    RouteRequestSerializer,
     CheckpointRequestSerializer,
-)
-
-from routes.services.checkpoint_service import (
-    CheckpointService,
-)
-
-from routes.serializers import (
     RouteWeatherRequestSerializer,
-)
-
-from routes.services.weather_service import (
-    WeatherService,
-)
-
-from routes.serializers import (
-    RouteRiskRequestSerializer,
-)
-
-from routes.services.risk_service import (
-    RiskService,
-)
-
-from routes.services.recommendation_service import (
-    RecommendationService,
-)
-
-
-from routes.serializers import (
+    RouteAnalysisRequestSerializer,
     WeatherCorridorRequestSerializer,
+)
+
+from routes.throttles import (
+    GeocodeRateThrottle,
+    RouteAnalysisRateThrottle,
+    WeatherCorridorRateThrottle,
+)
+
+from routes.services.geocoding_service import (
+    GeocodingService,
+)
+
+from routes.services.analysis_service import (
+    AnalysisService,
 )
 
 from routes.services.heatmap_service import (
     HeatmapService,
 )
 
-from routes.throttles import (
-    WeatherCorridorRateThrottle,
-)
 
 logger = logging.getLogger(__name__)
 
 
+# Health check API
+
 @api_view(["GET"])
 @throttle_classes([])
 def health_check(request):
+
     try:
+
         with connection.cursor() as cursor:
+
             cursor.execute("SELECT 1")
+
             cursor.fetchone()
 
         return Response(
             {
                 "status": "healthy",
+
                 "service": "TruckSafe API",
+
                 "version": "1.0.0",
+
                 "database": "connected",
-                "timestamp": timezone.now().isoformat(),
+
+                "timestamp": (
+                    timezone.now().isoformat()
+                ),
             },
+
             status=status.HTTP_200_OK,
         )
 
     except DatabaseError:
-        logger.exception("Database health check failed")
+
+        logger.exception(
+            "Database health check failed"
+        )
 
         return Response(
             {
                 "status": "unhealthy",
+
                 "service": "TruckSafe API",
+
                 "database": "disconnected",
-                "timestamp": timezone.now().isoformat(),
+
+                "timestamp": (
+                    timezone.now().isoformat()
+                ),
             },
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+
+            status=(
+                status.HTTP_503_SERVICE_UNAVAILABLE
+            ),
         )
 
 
-
+# Geocoding API
 
 @api_view(["GET"])
 @throttle_classes([GeocodeRateThrottle])
@@ -112,27 +110,38 @@ def geocode_search(request):
         data=request.query_params
     )
 
-    serializer.is_valid(raise_exception=True)
+    serializer.is_valid(
+        raise_exception=True
+    )
 
-    query = serializer.validated_data["query"]
-    limit = serializer.validated_data["limit"]
+    query = serializer.validated_data[
+        "query"
+    ]
 
-    results = GeocodingService.search(  
+    limit = serializer.validated_data[
+        "limit"
+    ]
+
+    results = GeocodingService.search(
         query=query,
+
         limit=limit,
     )
 
     return Response(
         {
             "query": query,
+
             "count": len(results),
+
             "results": results,
         },
+
         status=status.HTTP_200_OK,
     )
 
 
-
+# Truck routing API
 
 @api_view(["POST"])
 @throttle_classes([RouteAnalysisRateThrottle])
@@ -142,45 +151,40 @@ def generate_routes(request):
         data=request.data
     )
 
-    serializer.is_valid(raise_exception=True)
-
-    origin = serializer.validated_data["origin"]
-
-    destination = serializer.validated_data[
-        "destination"
-    ]
-
-    routes = RoutingService.generate_routes(
-        origin=[
-            origin["longitude"],
-            origin["latitude"],
-        ],
-        destination=[
-            destination["longitude"],
-            destination["latitude"],
-        ],
+    serializer.is_valid(
+        raise_exception=True
     )
 
-    warnings = []
+    data = serializer.validated_data
 
-    if len(routes) < MAX_ROUTE_OPTIONS:
-        warnings.append(
-            f"Only {len(routes)} distinct truck "
-            "route(s) could be generated."
-        )
+    routes = AnalysisService.generate_routes(
+        origin=data["origin"],
+
+        destination=data["destination"],
+    )
 
     return Response(
         {
-            "origin": origin,
-            "destination": destination,
+            "origin": data["origin"],
+
+            "destination": data["destination"],
+
             "route_count": len(routes),
+
             "routes": routes,
-            "warnings": warnings,
+
+            "warnings": (
+                AnalysisService.get_route_count_warnings(
+                    routes
+                )
+            ),
         },
+
         status=status.HTTP_200_OK,
     )
 
 
+# Checkpoint generation API
 
 @api_view(["POST"])
 @throttle_classes([RouteAnalysisRateThrottle])
@@ -190,77 +194,54 @@ def generate_checkpoints(request):
         data=request.data
     )
 
-    serializer.is_valid(raise_exception=True)
+    serializer.is_valid(
+        raise_exception=True
+    )
 
     data = serializer.validated_data
 
-    origin = data["origin"]
+    routes = (
+        AnalysisService.generate_routes_with_checkpoints(
+            origin=data["origin"],
 
-    destination = data["destination"]
+            destination=data["destination"],
 
-    departure_time = data["departure_time"]
+            departure_time=data[
+                "departure_time"
+            ],
 
-    interval_miles = data[
-        "checkpoint_interval_miles"
-    ]
-
-    routes = RoutingService.generate_routes(
-        origin=[
-            origin["longitude"],
-            origin["latitude"],
-        ],
-        destination=[
-            destination["longitude"],
-            destination["latitude"],
-        ],
+            checkpoint_interval_miles=data[
+                "checkpoint_interval_miles"
+            ],
+        )
     )
-
-    enriched_routes = []
-
-    for route in routes:
-
-        checkpoint_data = (
-            CheckpointService.generate_checkpoints(
-                route=route,
-                departure_time=departure_time,
-                interval_miles=interval_miles,
-            )
-        )
-
-        enriched_routes.append({
-            **route,
-            **checkpoint_data,
-        })
-
-    warnings = []
-
-    if len(enriched_routes) < MAX_ROUTE_OPTIONS:
-
-        warnings.append(
-            f"Only {len(enriched_routes)} distinct "
-            "truck route(s) could be generated."
-        )
 
     return Response(
         {
-            "origin": origin,
-            "destination": destination,
+            "origin": data["origin"],
 
-            "checkpoint_interval_miles": (
-                interval_miles
+            "destination": data["destination"],
+
+            "checkpoint_interval_miles": data[
+                "checkpoint_interval_miles"
+            ],
+
+            "route_count": len(routes),
+
+            "routes": routes,
+
+            "warnings": (
+                AnalysisService.get_route_count_warnings(
+                    routes
+                )
             ),
-
-            "route_count": len(enriched_routes),
-
-            "routes": enriched_routes,
-
-            "warnings": warnings,
         },
+
         status=status.HTTP_200_OK,
     )
 
 
-
+# Route weather API
 
 @api_view(["POST"])
 @throttle_classes([RouteAnalysisRateThrottle])
@@ -276,81 +257,47 @@ def generate_route_weather(request):
 
     data = serializer.validated_data
 
-    origin = data["origin"]
+    routes = (
+        AnalysisService.generate_routes_with_weather(
+            origin=data["origin"],
 
-    destination = data["destination"]
+            destination=data["destination"],
 
-    departure_time = data["departure_time"]
+            departure_time=data[
+                "departure_time"
+            ],
 
-    interval_miles = data[
-        "checkpoint_interval_miles"
-    ]
-
-    routes = RoutingService.generate_routes(
-        origin=[
-            origin["longitude"],
-            origin["latitude"],
-        ],
-
-        destination=[
-            destination["longitude"],
-            destination["latitude"],
-        ],
+            checkpoint_interval_miles=data[
+                "checkpoint_interval_miles"
+            ],
+        )
     )
 
-    routes_with_checkpoints = []
-
-    for route in routes:
-
-        checkpoint_data = (
-            CheckpointService.generate_checkpoints(
-                route=route,
-                departure_time=departure_time,
-                interval_miles=interval_miles,
-            )
+    warnings = (
+        AnalysisService.get_route_count_warnings(
+            routes
         )
-
-        routes_with_checkpoints.append({
-            **route,
-            **checkpoint_data,
-        })
-
-    weather_routes = WeatherService.enrich_routes(
-        routes_with_checkpoints
     )
 
-    warnings = []
-
-    if len(weather_routes) < MAX_ROUTE_OPTIONS:
-
-        warnings.append(
-            f"Only {len(weather_routes)} distinct "
-            "truck route(s) could be generated."
+    warnings.extend(
+        AnalysisService.get_weather_warnings(
+            routes
         )
-
-    for route in weather_routes:
-
-        coverage = route["weather_coverage"]
-
-        if not coverage["complete"]:
-
-            warnings.append(
-                f"{route['name']} has "
-                f"{coverage['missing_checkpoints']} "
-                "checkpoint(s) without valid weather data."
-            )
+    )
 
     return Response(
         {
-            "origin": origin,
+            "origin": data["origin"],
 
-            "destination": destination,
+            "destination": data["destination"],
 
-            "checkpoint_interval_miles": interval_miles,
+            "checkpoint_interval_miles": data[
+                "checkpoint_interval_miles"
+            ],
 
-            "route_count": len(weather_routes),
+            "route_count": len(routes),
 
-            "routes": weather_routes,
+            "routes": routes,
 
             "warnings": warnings,
         },
@@ -359,13 +306,13 @@ def generate_route_weather(request):
     )
 
 
-
+# Complete route analysis API
 
 @api_view(["POST"])
 @throttle_classes([RouteAnalysisRateThrottle])
-def generate_route_risk(request):
+def analyze_routes(request):
 
-    serializer = RouteRiskRequestSerializer(
+    serializer = RouteAnalysisRequestSerializer(
         data=request.data
     )
 
@@ -373,164 +320,25 @@ def generate_route_risk(request):
         raise_exception=True
     )
 
-    data = serializer.validated_data
-
-    origin = data["origin"]
-
-    destination = data["destination"]
-
-    departure_time = data["departure_time"]
-
-    interval_miles = data[
-        "checkpoint_interval_miles"
-    ]
-
-    load_weight_lbs = data[
-        "load_weight_lbs"
-    ]
-
-    # Step 1: Generate truck routes.
-
-    routes = RoutingService.generate_routes(
-        origin=[
-            origin["longitude"],
-            origin["latitude"],
-        ],
-
-        destination=[
-            destination["longitude"],
-            destination["latitude"],
-        ],
-    )
-
-    # Step 2: Generate checkpoints and ETAs.
-
-    routes_with_checkpoints = []
-
-    for route in routes:
-
-        checkpoint_data = (
-            CheckpointService.generate_checkpoints(
-                route=route,
-
-                departure_time=departure_time,
-
-                interval_miles=interval_miles,
-            )
-        )
-
-        routes_with_checkpoints.append({
-            **route,
-
-            **checkpoint_data,
-        })
-
-    # Step 3: Fetch weather forecasts.
-
-    weather_routes = WeatherService.enrich_routes(
-        routes_with_checkpoints
-    )
-
-    # Step 4: Evaluate route risks.
-
-    risk_routes = RiskService.evaluate_routes(
-        routes=weather_routes,
-
-        load_weight_lbs=load_weight_lbs,
-    )
-
-    # Step 5: Rank and recommend routes.
-
-    result = RecommendationService.recommend_routes(
-        risk_routes
-    )
-
-    evaluated_routes = result["routes"]
-
-    recommendation = result["recommendation"]
-
-    warnings = []
-
-    if len(evaluated_routes) < MAX_ROUTE_OPTIONS:
-
-        warnings.append(
-            f"Only {len(evaluated_routes)} distinct "
-            "truck route(s) could be generated."
-        )
-
-    for route in evaluated_routes:
-
-        route_name = route.get(
-            "name",
-            route["id"],
-        )
-
-        route_recommendation = route[
-            "recommendation"
-        ]
-
-        for reason in route_recommendation[
-            "exclusion_reasons"
-        ]:
-
-            warnings.append(
-                f"{route_name}: {reason}"
-            )
-
-    if recommendation[
-        "recommended_route_id"
-    ] is None:
-
-        warnings.append(
-            recommendation["explanation"]
-        )
-
-    warnings.append(
-        "Recommendations are based on sampled "
-        "weather forecasts and project-defined "
-        "risk rules. Always verify official road "
-        "conditions and weather advisories."
+    result = AnalysisService.analyze(
+        **serializer.validated_data
     )
 
     return Response(
-        {
-            "origin": origin,
-
-            "destination": destination,
-
-            "departure_time": (
-                departure_time.isoformat()
-            ),
-
-            "checkpoint_interval_miles": (
-                interval_miles
-            ),
-
-            "load_weight_lbs": load_weight_lbs,
-
-            "route_count": len(evaluated_routes),
-
-            "eligible_route_count": recommendation[
-                "eligible_route_count"
-            ],
-
-            "recommended_route_id": recommendation[
-                "recommended_route_id"
-            ],
-
-            "routes": evaluated_routes,
-
-            "recommendation": recommendation,
-
-            "warnings": list(
-                dict.fromkeys(warnings)
-            ),
-        },
+        result,
 
         status=status.HTTP_200_OK,
     )
 
 
+# Backward-compatible view name.
+# Existing risk and recommendation URLs
+# will continue to work.
+
+generate_route_risk = analyze_routes
+
+
+# Weather corridor API
 
 @api_view(["POST"])
 @throttle_classes([WeatherCorridorRateThrottle])
@@ -546,56 +354,47 @@ def generate_weather_corridor(request):
 
     data = serializer.validated_data
 
-    origin = data["origin"]
+    routes = AnalysisService.generate_routes(
+        origin=data["origin"],
 
-    destination = data["destination"]
-
-    departure_time = data["departure_time"]
-
-    load_weight_lbs = data["load_weight_lbs"]
-
-    routes = RoutingService.generate_routes(
-        origin=[
-            origin["longitude"],
-            origin["latitude"],
-        ],
-
-        destination=[
-            destination["longitude"],
-            destination["latitude"],
-        ],
+        destination=data["destination"],
     )
 
     corridor = HeatmapService.generate_corridor(
         routes=routes,
 
-        departure_time=departure_time,
+        departure_time=data[
+            "departure_time"
+        ],
 
-        load_weight_lbs=load_weight_lbs,
+        load_weight_lbs=data[
+            "load_weight_lbs"
+        ],
     )
 
     warnings = list(
         corridor["warnings"]
     )
 
-    if len(routes) < MAX_ROUTE_OPTIONS:
-
-        warnings.append(
-            f"Only {len(routes)} distinct "
-            "truck route(s) could be generated."
+    warnings.extend(
+        AnalysisService.get_route_count_warnings(
+            routes
         )
+    )
 
     return Response(
         {
-            "origin": origin,
+            "origin": data["origin"],
 
-            "destination": destination,
+            "destination": data["destination"],
 
             "route_count": len(routes),
 
             **corridor,
 
-            "warnings": warnings,
+            "warnings": list(
+                dict.fromkeys(warnings)
+            ),
         },
 
         status=status.HTTP_200_OK,

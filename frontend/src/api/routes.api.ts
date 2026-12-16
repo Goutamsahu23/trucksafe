@@ -14,6 +14,8 @@ import type {
   RouteRiskResponse,
   WeatherCorridorRequest,
   WeatherCorridorResponse,
+  RouteAnalysisRequest,
+  RouteAnalysisResponse,
 } from '../types/api.types'
 
 export const routesApi = {
@@ -102,4 +104,27 @@ export const routesApi = {
   
     return response.data
   },
+
+
+analyzeRoutes: async (
+  payload: RouteAnalysisRequest,
+  signal?: AbortSignal,
+): Promise<RouteAnalysisResponse> => {
+
+  const response =
+    await apiClient.post<RouteAnalysisResponse>(
+      '/routes/analyze/',
+
+      payload,
+
+      {
+        signal,
+      },
+    )
+
+  return response.data
+},
+
 }
+
+

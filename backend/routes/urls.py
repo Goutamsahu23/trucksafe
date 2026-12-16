@@ -8,6 +8,7 @@ from .views import (
     generate_checkpoints,
     generate_route_weather,
     generate_route_risk,
+    analyze_routes,
     generate_weather_corridor,
 )
 
@@ -54,6 +55,12 @@ urlpatterns = [
         "routes/recommend/",
         generate_route_risk,
         name="recommend-routes",
+    ),
+
+    path(
+        "routes/analyze/",
+        analyze_routes,
+        name="analyze-routes",
     ),
 
     path(
