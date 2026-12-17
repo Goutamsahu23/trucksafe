@@ -19,6 +19,10 @@ from routes.constants import (
 )
 
 from routes.exceptions import (
+    ExternalAPIConfigurationError,
+    ExternalAPIError,
+    ExternalAPIRateLimitError,
+    ExternalAPITimeout,
     WeatherForecastError,
 )
 
@@ -321,34 +325,44 @@ class WeatherService:
             )
         ]
 
-        with ThreadPoolExecutor(
-            max_workers=WEATHER_MAX_CONCURRENT_REQUESTS
-        ) as executor:
+        failures = []
+        with ThreadPoolExecutor(max_workers=WEATHER_MAX_CONCURRENT_REQUESTS) as executor:
+            futures = [executor.submit(cls._fetch_batch, batch) for batch in batches]
+            for batch, future in zip(batches, futures):
+                try:
+                    batch_forecasts = future.result()
+                except (
+                    ExternalAPIConfigurationError,
+                    ExternalAPIError,
+                    ExternalAPIRateLimitError,
+                    ExternalAPITimeout,
+                    WeatherForecastError,
+                ) as error:
+                    failures.append(error)
+                    logger.warning(
+                        "Weather batch unavailable: locations=%s error=%s",
+                        len(batch),
+                        error.default_code,
+                    )
+                    continue
 
-            for batch_forecasts in executor.map(
-                cls._fetch_batch,
-                batches,
-            ):
-
-                forecasts.update(
-                    batch_forecasts
-                )
-
-                for coordinate, forecast in (
-                    batch_forecasts.items()
-                ):
-
+                forecasts.update(batch_forecasts)
+                for coordinate, forecast in batch_forecasts.items():
                     cache.set(
                         cls._cache_key(coordinate),
                         forecast,
                         timeout=WEATHER_CACHE_TIMEOUT,
                     )
 
+        if not forecasts and failures:
+            raise failures[0]
+
         logger.info(
-            "Weather locations=%s cache_misses=%s batches=%s",
+            "Weather locations=%s cache_misses=%s batches=%s failed_batches=%s",
             len(unique_coordinates),
             len(missing_coordinates),
             len(batches),
+            len(failures),
         )
 
         return forecasts

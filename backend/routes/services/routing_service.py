@@ -56,7 +56,7 @@ class RoutingService:
             "origin": origin,
             "destination": destination,
             "profile": ROUTING_PROFILE,
-            "version": 1,
+            "version": 2,
         }
 
         raw_key = json.dumps(
@@ -275,16 +275,22 @@ class RoutingService:
             ),
         )
 
+        # Try midpoint alternatives first, then look for roads that
+        # diverge earlier or later in the trip.
         attempts = [
-            (1, 1.0),
-            (-1, 1.0),
-            (1, 0.5),
-            (-1, 0.5),
+            (0.5, 1, 1.0),
+            (0.5, -1, 1.0),
+            (0.5, 1, 0.5),
+            (0.5, -1, 0.5),
+            (0.25, 1, 1.0),
+            (0.25, -1, 1.0),
+            (0.75, 1, 1.0),
+            (0.75, -1, 1.0),
         ]
 
         primary_distance = routes[0]["distance_meters"]
 
-        for side, multiplier in attempts[
+        for fraction, side, multiplier in attempts[
             :MAX_FALLBACK_ATTEMPTS
         ]:
 
@@ -296,6 +302,7 @@ class RoutingService:
                 destination=destination,
                 offset_meters=base_offset * multiplier,
                 side=side,
+                fraction=fraction,
             )
 
             try:

@@ -52,16 +52,15 @@ def generate_offset_waypoint(
     destination: list[float],
     offset_meters: float,
     side: int,
+    *,
+    fraction: float = 0.5,
 ) -> list[float]:
 
-    midpoint = calculate_midpoint(
-        origin,
-        destination,
-    )
-
+    course, _, distance = GEOD.inv(*origin, *destination)
+    anchor_lon, anchor_lat, _ = GEOD.fwd(*origin, course, distance * fraction)
     bearing, _, _ = GEOD.inv(
-        midpoint[0],
-        midpoint[1],
+        anchor_lon,
+        anchor_lat,
         destination[0],
         destination[1],
     )
@@ -69,8 +68,8 @@ def generate_offset_waypoint(
     offset_bearing = bearing + (90 * side)
 
     longitude, latitude, _ = GEOD.fwd(
-        midpoint[0],
-        midpoint[1],
+        anchor_lon,
+        anchor_lat,
         offset_bearing,
         offset_meters,
     )

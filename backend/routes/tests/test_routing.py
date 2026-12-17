@@ -20,6 +20,7 @@ from routes.utils.conversions import (
     format_duration,
 )
 
+from routes.constants import MAX_FALLBACK_ATTEMPTS
 from routes.exceptions import RouteNotFoundError
 
 
@@ -228,8 +229,7 @@ def test_fallback_request_limit(mock_request):
 
     assert len(routes) == 1
 
-    # Primary request + maximum 4 fallback requests
-    assert mock_request.call_count == 5
+    assert mock_request.call_count == 1 + MAX_FALLBACK_ATTEMPTS
 
 
 @patch.object(RoutingService, "_request_routes")
@@ -312,11 +312,39 @@ def test_native_rejection_and_waypoint_rejection_continue_fallback():
         httpx.Response(400, request=request),
         httpx.Response(422, request=request),
         httpx.Response(200, json={"features": [alternative]}, request=request),
-        httpx.Response(200, json={"features": []}, request=request),
-        httpx.Response(200, json={"features": []}, request=request),
+    ] + [
+        httpx.Response(200, json={"features": []}, request=request)
+        for _ in range(MAX_FALLBACK_ATTEMPTS - 2)
     ]
     with patch("httpx.Client.request", side_effect=responses) as provider:
         routes = RoutingService.generate_routes(ORIGIN, DESTINATION)
 
     assert len(routes) == 2
+    assert provider.call_count == 2 + MAX_FALLBACK_ATTEMPTS
+
+
+def test_off_center_waypoints_find_third_distinct_route(client):
+    third = make_feature(
+        [ORIGIN, [-85.5, 41.2], DESTINATION],
+        distance=510000,
+        duration=21000,
+    )
+
+    def respond(**kwargs):
+        coords = kwargs["json"]["coordinates"]
+        if len(coords) == 2:
+            return {"features": [PRIMARY_FEATURE, ALTERNATIVE_FEATURE]}
+        # Midpoint options all snap back onto existing routes. The road
+        # through the western quarter is the third usable alternative.
+        if coords[1][0] < -86:
+            return {"features": [third]}
+        return {"features": [PRIMARY_FEATURE, ALTERNATIVE_FEATURE]}
+
+    with patch("routes.services.routing_service.make_request", side_effect=respond) as provider:
+        response = client.post("/api/routes/generate/", REQUEST_BODY, format="json")
+
+    assert response.status_code == 200
+    assert response.data["route_count"] == 3
+    assert response.data["warnings"] == []
+    assert response.data["routes"][2]["geometry"] == third["geometry"]
     assert provider.call_count == 6

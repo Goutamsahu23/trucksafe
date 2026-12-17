@@ -13,6 +13,7 @@ from routes.services.weather_service import (
 from routes.services.risk_service import RiskService
 
 from routes.exceptions import (
+    ExternalAPITimeout,
     WeatherForecastError,
 )
 
@@ -480,3 +481,45 @@ def test_known_no_travel_survives_missing_weather(forecast, missing, complete):
     assert risk["level"] == "no_travel"
     assert risk["available"] is complete
     assert risk["no_travel"]
+
+
+def test_failed_batch_keeps_successful_data_and_retries_only_missing_locations(monkeypatch):
+    monkeypatch.setattr("routes.services.weather_service.WEATHER_BATCH_SIZE", 1)
+    coordinates = [(41.0, -87.0), (42.0, -87.0), (43.0, -87.0)]
+    failing_latitude = 42.0
+
+    def respond(**request):
+        latitude = float(request["params"]["latitude"])
+        if latitude == failing_latitude:
+            raise ExternalAPITimeout()
+        return make_forecast_response()
+
+    route = {
+        "id": "route_1",
+        "checkpoints": [
+            {"id": str(lat), "latitude": lat, "longitude": lon, "eta": "2026-01-01T08:30:00Z"}
+            for lat, lon in coordinates
+        ],
+    }
+    with patch("routes.services.weather_service.make_request", side_effect=respond) as provider:
+        result = WeatherService.enrich_routes([route])[0]
+        assert [cp["weather"]["available"] for cp in result["checkpoints"]] == [True, False, True]
+        assert result["weather_coverage"]["available_checkpoints"] == 2
+        assert not result["weather_coverage"]["complete"]
+        assert provider.call_count == 3
+
+        provider.reset_mock()
+        cached = WeatherService.get_forecasts(coordinates)
+        assert set(cached) == {coordinates[0], coordinates[2]}
+        assert provider.call_count == 1
+
+        provider.reset_mock()
+        failing_latitude = None
+        assert set(WeatherService.get_forecasts(coordinates)) == set(coordinates)
+        assert provider.call_count == 1
+
+
+def test_total_batch_failure_preserves_provider_error():
+    with patch.object(WeatherService, "_fetch_batch", side_effect=ExternalAPITimeout()):
+        with pytest.raises(ExternalAPITimeout):
+            WeatherService.get_forecasts([COORDINATE])
