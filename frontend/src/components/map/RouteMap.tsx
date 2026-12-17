@@ -123,6 +123,7 @@ import {
     )
   
     return (
+      <>
       <div className="relative isolate h-[450px] overflow-hidden rounded-xl border border-slate-200 lg:h-[620px]">
   
         <MapContainer
@@ -314,6 +315,32 @@ import {
         )}
   
       </div>
+      {routes.length > 0 && (
+        <details className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Checkpoint details</summary>
+          {routes.filter(route => showAllCheckpoints || route.id === selectedRouteId).map(route => (
+            <section key={route.id} className="mt-3">
+              <h3 className="font-medium">{route.name}</h3>
+              {route.checkpoints.map(checkpoint => (
+                <details key={checkpoint.id} className="ml-3 mt-2">
+                  <summary className="cursor-pointer">
+                    Checkpoint {checkpoint.index} &middot; {checkpoint.distance_miles.toFixed(1)} mi &middot;{' '}
+                    {RISK_LABELS[checkpoint.risk.level]}
+                  </summary>
+                  <div className="p-2">
+                    <CheckpointPopup
+                      checkpoint={checkpoint}
+                      routeName={route.name}
+                      timezoneName={timezoneName}
+                    />
+                  </div>
+                </details>
+              ))}
+            </section>
+          ))}
+        </details>
+      )}
+      </>
     )
   }
   

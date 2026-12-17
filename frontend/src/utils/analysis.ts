@@ -2,8 +2,6 @@
 import type {
     RouteAnalysisResponse,
     AnalyzedRoute,
-    RouteAnalysisRequest,
-    WeatherCorridorRequest,
   } from '../types/api.types'
   
   
@@ -128,28 +126,3 @@ import type {
   
     return `${(milliseconds / 1000).toFixed(2)}s`
   }
-  
-  
-  export function createCorridorRequest(
-    request: RouteAnalysisRequest,
-  ): WeatherCorridorRequest {
-  
-    return {
-      origin: {
-        ...request.origin,
-      },
-  
-      destination: {
-        ...request.destination,
-      },
-  
-      departure_time: request.departure_time,
-  
-      checkpoint_interval_miles:
-        request.checkpoint_interval_miles,
-  
-      load_weight_lbs:
-        request.load_weight_lbs,
-    }
-  }
-  

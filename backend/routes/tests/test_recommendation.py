@@ -631,3 +631,18 @@ def test_input_routes_not_modified():
     )
 
     assert routes == original
+
+
+def test_explanation_names_all_weather_tied_routes():
+    routes = [
+        make_route(route_id="route_1", duration=1000),
+        make_route(route_id="route_2", duration=1200),
+        make_route(route_id="route_3", duration=1300),
+        make_route(route_id="route_4", severe=1),
+    ]
+
+    result = RecommendationService.recommend_routes(routes)["recommendation"]
+
+    assert result["deciding_criterion"] == "duration_seconds"
+    assert all(route["id"] in result["explanation"] for route in routes[:3])
+    assert routes[3]["id"] not in result["explanation"]

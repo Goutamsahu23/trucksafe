@@ -217,118 +217,44 @@ class RecommendationService:
         )
 
     @classmethod
-    def _get_deciding_criterion(
-        cls,
-        winner: dict,
-        runner_up: dict | None,
-    ) -> str:
+    def _explain_ranking(cls, ranked_routes: list[dict]) -> tuple[str, str]:
+        winner, *competitors = ranked_routes
+        winner_name = winner.get("name", winner["id"])
+        if not competitors:
+            return (
+                "only_eligible_route",
+                f"{winner_name} is the only route that meets the recommendation eligibility requirements.",
+            )
 
-        if runner_up is None:
+        def list_names(routes):
+            *first, last = [route.get("name", route["id"]) for route in routes]
+            return ", ".join(first) + " and " + last if first else last
 
-            return "only_eligible_route"
-
-        winner_metrics = cls._get_ranking_metrics(
-            winner
-        )
-
-        runner_metrics = cls._get_ranking_metrics(
-            runner_up
-        )
-
+        winner_metrics = cls._get_ranking_metrics(winner)
+        contenders = competitors
+        tied_criteria = []
         for criterion in RECOMMENDATION_CRITERIA:
+            tied = [
+                route for route in contenders
+                if cls._get_ranking_metrics(route)[criterion] == winner_metrics[criterion]
+            ]
+            if not tied:
+                names = list_names(contenders)
+                metric = RECOMMENDATION_CRITERIA_LABELS[criterion].lower()
+                if tied_criteria:
+                    prior = ", ".join(tied_criteria)
+                    return criterion, (
+                        f"{winner_name} tied with {names} on {prior}. "
+                        f"{winner_name} ranks first on {metric}."
+                    )
+                return criterion, f"{winner_name} ranks first on {metric} among {names}."
+            contenders = tied
+            tied_criteria.append(RECOMMENDATION_CRITERIA_LABELS[criterion].lower())
 
-            if (
-                winner_metrics[criterion]
-                != runner_metrics[criterion]
-            ):
-
-                return criterion
-
-        return "equal_metrics"
-
-    @classmethod
-    def _build_explanation(
-        cls,
-        winner: dict,
-        runner_up: dict | None,
-        criterion: str,
-    ) -> str:
-
-        winner_name = winner.get(
-            "name",
-            winner["id"],
-        )
-
-        if criterion == "only_eligible_route":
-
-            return (
-                f"{winner_name} is the only route "
-                "that meets the recommendation "
-                "eligibility requirements."
-            )
-
-        runner_name = runner_up.get(
-            "name",
-            runner_up["id"],
-        )
-
-        if criterion == "equal_metrics":
-
-            return (
-                f"{winner_name} and {runner_name} "
-                "have identical ranking metrics. "
-                "A deterministic route ID tie-breaker "
-                "was used."
-            )
-
-        winner_metrics = cls._get_ranking_metrics(
-            winner
-        )
-
-        runner_metrics = cls._get_ranking_metrics(
-            runner_up
-        )
-
-        winner_value = winner_metrics[criterion]
-
-        runner_value = runner_metrics[criterion]
-
-        if criterion == "severe_miles":
-
-            return (
-                f"{winner_name} is preferred because "
-                f"it has {winner_value:.2f} severe-risk "
-                f"miles compared with "
-                f"{runner_value:.2f} miles on "
-                f"{runner_name}."
-            )
-
-        if criterion == "high_miles":
-
-            return (
-                f"{winner_name} and {runner_name} "
-                "have equal severe-risk miles, but "
-                f"{winner_name} has fewer high-risk "
-                f"miles ({winner_value:.2f} versus "
-                f"{runner_value:.2f})."
-            )
-
-        if criterion == "average_risk":
-
-            return (
-                f"{winner_name} and {runner_name} "
-                "have equal severe and high-risk miles, "
-                f"but {winner_name} has a lower "
-                f"average risk score "
-                f"({winner_value:.3f} versus "
-                f"{runner_value:.3f})."
-            )
-
-        return (
-            f"{winner_name} and {runner_name} "
-            "have equal weather risk ranking metrics, "
-            f"but {winner_name} has a shorter "
-            "estimated travel time."
+        names = list_names(contenders)
+        return "equal_metrics", (
+            f"{winner_name} and {names} have identical ranking metrics. "
+            f"{winner_name} was selected by the route ID tie-breaker."
         )
 
     @classmethod
@@ -458,12 +384,6 @@ class RecommendationService:
             else None
         )
 
-        runner_up = (
-            ranked_routes[1]
-            if len(ranked_routes) > 1
-            else None
-        )
-
         ranks = {
             route["id"]: index
 
@@ -581,10 +501,7 @@ class RecommendationService:
 
         if winner is not None:
 
-            criterion = cls._get_deciding_criterion(
-                winner,
-                runner_up,
-            )
+            criterion, explanation = cls._explain_ranking(ranked_routes)
 
             recommendation.update({
                 "status": (
@@ -595,11 +512,7 @@ class RecommendationService:
 
                 "deciding_criterion": criterion,
 
-                "explanation": cls._build_explanation(
-                    winner,
-                    runner_up,
-                    criterion,
-                ),
+                "explanation": explanation,
 
                 "comparison_with_fastest": (
                     cls._compare_with_fastest(

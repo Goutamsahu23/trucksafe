@@ -452,8 +452,7 @@ export interface CorridorGeometry {
   coordinates: number[][][] | number[][][][]
 }
 
-export type WeatherCorridorRequest =
-  RouteRiskRequest
+export type WeatherCorridorRequest = RouteRiskRequest | { snapshot: string }
 
 export interface WeatherCorridorResponse {
   origin: RouteLocation
@@ -473,6 +472,9 @@ export interface WeatherCorridorResponse {
   frame_count: number
 
   corridor_geometry: CorridorGeometry
+  cells: import('geojson').Geometry[]
+  forecast_fetched_from: string | null
+  forecast_fetched_to: string | null
 
   points: HeatmapPoint[]
   frames: HeatmapFrame[]
@@ -503,4 +505,5 @@ export type AnalyzedRoute =
 export interface RouteAnalysisResponse
   extends RouteRiskResponse {
   metadata: AnalysisMetadata
+  corridor_snapshot: string
 }

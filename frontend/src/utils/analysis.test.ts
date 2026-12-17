@@ -7,7 +7,6 @@ import {
   
   import type {
     RouteAnalysisResponse,
-    RouteAnalysisRequest,
     AnalyzedRoute,
   } from '../types/api.types'
   
@@ -18,7 +17,6 @@ import {
     getAdditionalTravelTime,
     formatTravelDuration,
     formatProcessingTime,
-    createCorridorRequest,
   } from './analysis'
   
   
@@ -213,39 +211,4 @@ import {
         formatProcessingTime(1250),
       ).toBe('1.25s')
     })
-  
-    it('preserves the submitted inputs for the corridor request', () => {
-  
-      const request: RouteAnalysisRequest = {
-        origin: {
-          latitude: 41.8781,
-          longitude: -87.6298,
-        },
-  
-        destination: {
-          latitude: 42.3314,
-          longitude: -83.0458,
-        },
-  
-        departure_time: '2026-01-01T08:00:00Z',
-  
-        checkpoint_interval_miles: 25,
-  
-        load_weight_lbs: 45000,
-      }
-  
-      const result = createCorridorRequest(
-        request,
-      )
-  
-      expect(result).toEqual(request)
-  
-      expect(result.origin)
-        .not.toBe(request.origin)
-  
-      expect(result.destination)
-        .not.toBe(request.destination)
-    })
-  
   })
-  

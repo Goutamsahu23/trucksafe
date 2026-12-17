@@ -10,6 +10,8 @@ from routes.services.weather_service import (
     WeatherService,
 )
 
+from routes.services.risk_service import RiskService
+
 from routes.exceptions import (
     WeatherForecastError,
 )
@@ -465,3 +467,16 @@ def test_missing_weather_coverage(
     assert coverage["missing_checkpoints"] == 1
 
     assert coverage["coverage_percentage"] == 0
+
+
+@pytest.mark.parametrize("missing, complete", [("rain", False), ("wind_gusts_10m", True)])
+def test_known_no_travel_survives_missing_weather(forecast, missing, complete):
+    forecast["values"]["wind_speed_10m"] = [55, 55, 55]
+    forecast["values"][missing] = [None, None, None]
+    weather = WeatherService.match_weather(forecast, make_eta())
+
+    risk = RiskService.calculate_checkpoint_risk(weather, 20000)
+
+    assert risk["level"] == "no_travel"
+    assert risk["available"] is complete
+    assert risk["no_travel"]

@@ -8,8 +8,8 @@ from datetime import timedelta
 
 from django.core.cache import cache
 
-from shapely.geometry import Point, mapping
-from shapely.ops import transform
+from shapely import transform, voronoi_polygons
+from shapely.geometry import MultiPoint, Point, mapping
 from shapely.prepared import prep
 
 from routes.constants import (
@@ -62,7 +62,7 @@ class HeatmapService:
     ):
 
         payload = {
-            "version": 1,
+            "version": 2,
 
             "geometries": [
                 route["geometry"]
@@ -329,7 +329,7 @@ class HeatmapService:
 
                 scores.append(score)
 
-                if score is not None:
+                if risk["available"]:
 
                     available_count += 1
 
@@ -449,9 +449,21 @@ class HeatmapService:
             load_weight_lbs,
         )
 
-        geographic_corridor = transform(
-            inverse.transform,
-            corridor,
+        geographic_corridor = transform(corridor, inverse.transform, interleaved=False)
+
+        projected_samples = MultiPoint([
+            inverse.transform(longitude, latitude, direction="INVERSE")
+            for latitude, longitude in coordinates
+        ])
+        if len(coordinates) == 1:
+            cells = [corridor]
+        else:
+            diagram = voronoi_polygons(projected_samples, extend_to=corridor, ordered=True)
+            cells = [cell.intersection(corridor) for cell in diagram.geoms]
+
+        forecast_fetch_times = sorted(
+            forecast["fetched_at"] for forecast in forecasts.values()
+            if forecast.get("fetched_at")
         )
 
         warnings = []
@@ -511,6 +523,14 @@ class HeatmapService:
             "corridor_geometry": mapping(
                 geographic_corridor
             ),
+
+            "cells": [
+                mapping(transform(cell, inverse.transform, interleaved=False).intersection(geographic_corridor))
+                for cell in cells
+            ],
+
+            "forecast_fetched_from": forecast_fetch_times[0] if forecast_fetch_times else None,
+            "forecast_fetched_to": forecast_fetch_times[-1] if forecast_fetch_times else None,
 
             "points": [
                 {

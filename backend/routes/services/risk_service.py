@@ -226,33 +226,32 @@ class RiskService:
             "Load weight",
         )
 
-        if not weather or not weather.get("available"):
-
-            return cls._unknown_risk(
-                (weather or {}).get("reason")
-                or "Weather data is unavailable."
-            )
-
+        weather = weather or {}
         wind = weather.get("wind_speed_mph")
-
-        rain = weather.get(
-            "rainfall_inches_per_hour"
-        )
-
-        snow = weather.get(
-            "snowfall_inches_per_hour"
-        )
-
+        rain = weather.get("rainfall_inches_per_hour")
+        snow = weather.get("snowfall_inches_per_hour")
         gusts = weather.get("wind_gusts_mph")
 
-        if not all(
-            cls._valid_number(value)
-            for value in [wind, rain, snow]
-        ):
-
-            return cls._unknown_risk(
-                "Required weather values are invalid."
+        complete = weather.get("available") and all(
+            cls._valid_number(value) for value in (wind, rain, snow)
+        )
+        if not complete:
+            risk = cls._unknown_risk(
+                weather.get("reason") or "Required weather values are missing or invalid."
             )
+            known_hazards = []
+            if cls._valid_number(wind) and cls.calculate_load_risk(
+                wind, load_weight_lbs
+            ) == RiskLevel.NO_TRAVEL:
+                known_hazards.append(f"Wind of {wind:.2f} mph with this cargo triggers No Travel.")
+            if cls._valid_number(rain) and cls.calculate_rain_risk(rain) == RiskLevel.NO_TRAVEL:
+                known_hazards.append(f"Rainfall of {rain:.3f} in/hr triggers No Travel.")
+            if cls._valid_number(snow) and cls.calculate_snow_risk(snow) == RiskLevel.NO_TRAVEL:
+                known_hazards.append(f"Snowfall of {snow:.3f} in/hr triggers No Travel.")
+            if known_hazards:
+                risk.update(level="no_travel", score=int(RiskLevel.NO_TRAVEL), no_travel=True)
+                risk["reasons"].extend(known_hazards)
+            return risk
 
         wind_risk = cls.calculate_wind_risk(wind)
 

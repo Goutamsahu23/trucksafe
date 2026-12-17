@@ -1,37 +1,8 @@
+import { CircleMarker, GeoJSON, Tooltip } from 'react-leaflet'
+import type { RiskLevel, WeatherCorridorResponse } from '../../types/api.types'
+import { getForecastFrame, getUnknownPoints, SCORE_TO_RISK } from '../../utils/heatmap'
+import { RISK_COLORS, RISK_LABELS } from '../../constants/risk'
 
-import {
-    useEffect,
-    useMemo,
-  } from 'react'
-  
-  import L from 'leaflet'
-  
-//   import 'leaflet.heat'
-  
-  import {
-    CircleMarker,
-    Tooltip,
-    useMap,
-  } from 'react-leaflet'
-  
-  import type {
-    WeatherCorridorResponse,
-    RiskLevel,
-  } from '../../types/api.types'
-  
-  import {
-    getForecastFrame,
-    getUnknownPoints,
-    toHeatmapCoordinates,
-    SCORE_TO_RISK,
-  } from '../../utils/heatmap'
-  
-  import {
-    RISK_COLORS,
-    RISK_LABELS,
-  } from '../../constants/risk'
-  
-  
   interface WeatherHeatmapProps {
     data: WeatherCorridorResponse
   
@@ -53,133 +24,8 @@ import {
     showSamplePoints = true,
   }: WeatherHeatmapProps) {
   
-    const map = useMap()
-  
-    const frame = useMemo(
-      () => getForecastFrame(
-        data.frames,
-        selectedHour,
-      ),
-  
-      [data.frames, selectedHour],
-    )
-  
-    const coordinates = useMemo(
-      () => frame
-        ? toHeatmapCoordinates(
-            data.points,
-            frame,
-          )
-        : [],
-  
-      [data.points, frame],
-    )
-  
-  
-    
-useEffect(() => {
+    const frame = getForecastFrame(data.frames, selectedHour)
 
-    if (!visible || coordinates.length === 0) {
-      return
-    }
-  
-    let cancelled = false
-  
-    let heatLayer:
-      | ReturnType<typeof L.heatLayer>
-      | undefined
-  
-    async function initializeHeatmap() {
-  
-      try {
-  
-        // Register the same Leaflet instance globally.
-        Object.assign(window, {
-          L,
-        })
-  
-        // Load the plugin only after Leaflet
-        // has been registered globally.
-        if (typeof L.heatLayer !== 'function') {
-  
-          await import('leaflet.heat')
-  
-        }
-  
-        // Prevent outdated effects from adding layers.
-        if (cancelled) {
-          return
-        }
-  
-        // Verify runtime plugin registration.
-        if (typeof L.heatLayer !== 'function') {
-  
-          throw new Error(
-            'Leaflet heatmap plugin was not registered.',
-          )
-  
-        }
-  
-        heatLayer = L.heatLayer(
-          coordinates,
-          {
-            radius: 32,
-  
-            blur: 25,
-  
-            max: 1,
-  
-            maxZoom: 8,
-  
-            minOpacity: 0.15,
-  
-            gradient: {
-              0.05: '#22c55e',
-  
-              0.25: '#eab308',
-  
-              0.50: '#f97316',
-  
-              0.75: '#ef4444',
-  
-              1.00: '#7f1d1d',
-            },
-          },
-        )
-  
-        heatLayer.addTo(map)
-  
-      } catch (error) {
-  
-        console.error(
-          'Failed to initialize weather heatmap:',
-          error,
-        )
-  
-      }
-    }
-  
-    void initializeHeatmap()
-  
-    return () => {
-  
-      cancelled = true
-  
-      if (heatLayer) {
-  
-        map.removeLayer(heatLayer)
-  
-      }
-    }
-  
-  }, [
-    map,
-    coordinates,
-    visible,
-  ])
-  
-  
-  
     if (!visible || !frame) {
       return null
     }
@@ -194,6 +40,23 @@ useEffect(() => {
     return (
       <>
   
+        {data.cells.map((cell, index) => {
+          const score = frame.risk_scores[index]
+          const level = score == null ? 'unknown' : SCORE_TO_RISK[score]
+          return (
+            <GeoJSON
+              key={index}
+              data={cell}
+              style={{
+                fillColor: RISK_COLORS[level],
+                fillOpacity: level === 'unknown' ? 0.35 : 0.28,
+                stroke: false,
+                interactive: false,
+              }}
+            />
+          )
+        })}
+
         {/* Known weather sample points */}
   
         {showSamplePoints &&

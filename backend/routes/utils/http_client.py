@@ -40,10 +40,7 @@ def make_request(
     except httpx.TimeoutException:
         logger.warning("External API request timed out")
 
-        error = ExternalAPIError()
-        error.upstream_status = status_code
-
-        raise error from None
+        raise ExternalAPITimeout() from None
 
     except httpx.HTTPStatusError as exc:
         status_code = exc.response.status_code
@@ -62,7 +59,9 @@ def make_request(
         if status_code in (401, 403):
             raise ExternalAPIConfigurationError() from None
 
-        raise ExternalAPIError() from None
+        error = ExternalAPIError()
+        error.upstream_status = status_code
+        raise error from None
 
     except httpx.RequestError:
         logger.error("External API connection failed")

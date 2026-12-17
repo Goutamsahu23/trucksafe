@@ -229,6 +229,12 @@ def test_generate_corridor(
         load_weight_lbs=20000,
     )
 
+    from shapely.geometry import shape
+
+    boundary = shape(result["corridor_geometry"])
+    assert len(result["cells"]) == len(result["points"])
+    assert all(shape(cell).difference(boundary).area < 1e-12 for cell in result["cells"])
+
     assert result["frame_count"] == 49
 
     assert result["forecast_hours"] == 48

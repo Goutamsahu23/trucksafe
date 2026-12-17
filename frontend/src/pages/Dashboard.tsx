@@ -28,7 +28,6 @@ import {
 } from '../hooks/useWeatherCorridor'
 
 import {
-  createCorridorRequest,
   formatProcessingTime,
 } from '../utils/analysis'
 
@@ -61,8 +60,6 @@ export default function Dashboard() {
 
   // Dashboard state
 
-  const [submittedRequest, setSubmittedRequest] =
-    useState<RouteAnalysisRequest | null>(null)
 
   const [selectedRouteId, setSelectedRouteId] =
     useState<string | null>(null)
@@ -88,6 +85,12 @@ export default function Dashboard() {
   const analysis = analysisMutation.data
 
   const corridor = corridorMutation.data
+  const forecastRetrievedFrom = corridor?.forecast_fetched_from
+    ? formatJourneyDateTime(corridor.forecast_fetched_from, journeyTimezone)
+    : null
+  const forecastRetrievedTo = corridor?.forecast_fetched_to
+    ? formatJourneyDateTime(corridor.forecast_fetched_to, journeyTimezone)
+    : null
 
   const routes = analysis?.routes ?? EMPTY_ROUTES
 
@@ -110,10 +113,6 @@ export default function Dashboard() {
     // Clear the previous weather corridor.
 
     corridorMutation.reset()
-
-    // Preserve the submitted journey inputs.
-
-    setSubmittedRequest(payload)
 
     // Preserve the timezone associated with
     // the submitted journey.
@@ -151,16 +150,13 @@ export default function Dashboard() {
   function handleLoadCorridor() {
 
     if (
-      !submittedRequest ||
       !analysis ||
       busy
     ) {
       return
     }
 
-    const payload = createCorridorRequest(
-      submittedRequest,
-    )
+    const payload = { snapshot: analysis.corridor_snapshot }
 
     setSelectedHour(0)
 
@@ -577,6 +573,14 @@ export default function Dashboard() {
                     Corridor buffer:
                     {' '}{corridor.buffer_miles} mi
                   </span>
+
+                  {forecastRetrievedFrom && (
+                    <span>
+                      Forecast retrieved {forecastRetrievedFrom}
+                      {forecastRetrievedTo && forecastRetrievedFrom !== forecastRetrievedTo &&
+                        ' to ' + forecastRetrievedTo}
+                    </span>
+                  )}
 
                   <span>
                     Grid spacing:

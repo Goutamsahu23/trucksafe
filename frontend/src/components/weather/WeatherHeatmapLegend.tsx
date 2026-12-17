@@ -82,8 +82,8 @@ export default function WeatherHeatmapLegend() {
 
         <p className="text-xs leading-relaxed text-slate-500">
 
-          Heatmap colors represent approximate
-          weather risk intensity. Individual
+          Each corridor cell shows the risk at its
+          nearest forecast sample. Individual
           sample markers show the calculated
           risk category.
 

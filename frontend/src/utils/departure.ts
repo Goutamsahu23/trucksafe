@@ -28,7 +28,16 @@ export function normalizeTimezone(
       'GMT': 'UTC',
     }
   
-    return aliases[timezoneName] ?? timezoneName
+    if (aliases[timezoneName]) return aliases[timezoneName]
+
+    try {
+      const canonical = new Intl.DateTimeFormat('en', {
+        timeZone: timezoneName,
+      }).resolvedOptions().timeZone
+      return aliases[canonical] ?? canonical
+    } catch {
+      return timezoneName
+    }
   }
   
   

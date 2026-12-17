@@ -1,6 +1,8 @@
 
 import logging
+from datetime import datetime, timedelta
 
+from django.core import signing
 from django.db import connection, DatabaseError
 from django.utils import timezone
 
@@ -11,6 +13,9 @@ from rest_framework.decorators import (
 
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
+
+from routes.utils.datetime_utils import ensure_utc, format_utc_datetime
 
 from routes.serializers import (
     GeocodeQuerySerializer,
@@ -41,6 +46,8 @@ from routes.services.heatmap_service import (
 
 
 logger = logging.getLogger(__name__)
+CORRIDOR_SNAPSHOT_SALT = "trucksafe.weather-corridor.v1"
+CORRIDOR_SNAPSHOT_MAX_AGE = timedelta(days=8)
 
 
 # Health check API
@@ -320,8 +327,18 @@ def analyze_routes(request):
         raise_exception=True
     )
 
-    result = AnalysisService.analyze(
-        **serializer.validated_data
+    data = serializer.validated_data
+    result = AnalysisService.analyze(**data)
+    result["corridor_snapshot"] = signing.dumps(
+        {
+            "origin": data["origin"],
+            "destination": data["destination"],
+            "departure_time": format_utc_datetime(data["departure_time"]),
+            "load_weight_lbs": data["load_weight_lbs"],
+            "routes": [{"geometry": route["geometry"]} for route in result["routes"]],
+        },
+        salt=CORRIDOR_SNAPSHOT_SALT,
+        compress=True,
     )
 
     return Response(
@@ -344,21 +361,26 @@ generate_route_risk = analyze_routes
 @throttle_classes([WeatherCorridorRateThrottle])
 def generate_weather_corridor(request):
 
-    serializer = WeatherCorridorRequestSerializer(
-        data=request.data
-    )
-
-    serializer.is_valid(
-        raise_exception=True
-    )
-
-    data = serializer.validated_data
-
-    routes = AnalysisService.generate_routes(
-        origin=data["origin"],
-
-        destination=data["destination"],
-    )
+    if isinstance(request.data, dict) and "snapshot" in request.data:
+        token = request.data["snapshot"]
+        if not isinstance(token, str) or not token:
+            raise ValidationError({"snapshot": "Provide a valid route analysis snapshot."})
+        try:
+            data = signing.loads(
+                token, salt=CORRIDOR_SNAPSHOT_SALT, max_age=CORRIDOR_SNAPSHOT_MAX_AGE
+            )
+        except signing.BadSignature:
+            raise ValidationError({"snapshot": "Route analysis expired or is invalid. Analyze the trip again."}) from None
+        data["departure_time"] = ensure_utc(datetime.fromisoformat(data["departure_time"]))
+        routes = data["routes"]
+    else:
+        # Existing clients can still request an independent corridor.
+        serializer = WeatherCorridorRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        routes = AnalysisService.generate_routes(
+            origin=data["origin"], destination=data["destination"]
+        )
 
     corridor = HeatmapService.generate_corridor(
         routes=routes,

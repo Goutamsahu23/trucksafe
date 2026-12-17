@@ -32,6 +32,7 @@ export default function LocationAutocomplete({
 }: LocationAutocompleteProps) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(-1)
 
   const {
     locations,
@@ -47,6 +48,17 @@ export default function LocationAutocomplete({
     focused &&
     !value &&
     query.trim().length >= 3
+
+  const listId = id + '-suggestions'
+  const listOpen = showResults && !isSearching && !isError && locations.length > 0
+  const activeLocation = listOpen ? locations[activeIndex] : undefined
+
+  function selectLocation(location: RouteLocation) {
+    setQuery(location.label ?? '')
+    setActiveIndex(-1)
+    setFocused(false)
+    onChange(location)
+  }
 
   return (
     <div className="relative">
@@ -69,14 +81,25 @@ export default function LocationAutocomplete({
           autoComplete="off"
           placeholder={placeholder}
           value={value?.label ?? query}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={listOpen}
+          aria-controls={listOpen ? listId : undefined}
+          aria-activedescendant={activeLocation ? listId + '-' + activeIndex : undefined}
           aria-invalid={Boolean(error)}
+          aria-describedby={error ? id + '-error' : undefined}
 
           onFocus={() => setFocused(true)}
 
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false)
+            setActiveIndex(-1)
+          }}
 
           onChange={event => {
             setQuery(event.target.value)
+            setFocused(true)
+            setActiveIndex(-1)
 
             if (value) {
               onChange(null)
@@ -84,26 +107,27 @@ export default function LocationAutocomplete({
           }}
 
           onKeyDown={event => {
-            if (event.key === 'Enter' && !value) {
+            if (event.key === 'Escape' && showResults) {
               event.preventDefault()
+              setFocused(false)
+              setActiveIndex(-1)
+            }
 
-              if (locations.length > 0) {
-                const location = locations[0]
-
-                setQuery(location.label)
-
-                onChange({
-                  label: location.label,
-                  latitude: location.latitude,
-                  longitude: location.longitude,
-                })
-
-                setFocused(false)
+            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !value) {
+              event.preventDefault()
+              setFocused(true)
+              if (listOpen) {
+                const nextIndex = event.key === 'ArrowDown'
+                  ? Math.min(activeIndex + 1, locations.length - 1)
+                  : activeIndex < 0 ? locations.length - 1 : Math.max(activeIndex - 1, 0)
+                setActiveIndex(nextIndex)
+                document.getElementById(listId + '-' + nextIndex)?.scrollIntoView?.({ block: 'nearest' })
               }
             }
 
-            if (event.key === 'Escape') {
-              setFocused(false)
+            if (event.key === 'Enter' && showResults) {
+              event.preventDefault()
+              if (activeLocation) selectLocation(activeLocation)
             }
           }}
 
@@ -135,58 +159,36 @@ export default function LocationAutocomplete({
           className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
           onMouseDown={event => event.preventDefault()}
         >
-          {isSearching && (
-            <p className="p-3 text-sm text-slate-500">
-              Searching locations...
-            </p>
+          <p role="status" className={listOpen ? 'sr-only' : 'p-3 text-sm text-slate-600'}>
+            {isSearching ? 'Searching locations...' :
+              isError ? 'Location search failed. Try again.' :
+              listOpen ? locations.length + ' locations found.' :
+              isReady ? 'No matching locations found.' : ''}
+          </p>
+
+          {listOpen && (
+            <ul id={listId} role="listbox" aria-label={label + ' suggestions'}>
+              {locations.map((location, index) => (
+                <li
+                  key={location.id ?? index}
+                  id={listId + '-' + index}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  className={'flex w-full cursor-pointer items-start gap-2 border-b border-slate-100 p-3 text-sm hover:bg-blue-50 ' +
+                    (index === activeIndex ? 'bg-blue-100' : '')}
+                  onClick={() => selectLocation(location)}
+                >
+                  <MapPin aria-hidden="true" size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                  <span>{location.label}</span>
+                </li>
+              ))}
+            </ul>
           )}
-
-          {isError && (
-            <p className="p-3 text-sm text-red-600">
-              Location search failed. Try again.
-            </p>
-          )}
-
-          {!isSearching &&
-            !isError &&
-            isReady &&
-            locations.length === 0 && (
-              <p className="p-3 text-sm text-slate-500">
-                No matching locations found.
-              </p>
-            )}
-
-          {!isSearching &&
-            locations.map((location, index) => (
-              <button
-                key={location.id ?? `${location.label}-${index}`}
-                type="button"
-                className="flex w-full items-start gap-2 border-b border-slate-100 p-3 text-left text-sm hover:bg-blue-50"
-                onClick={() => {
-                  setQuery(location.label)
-
-                  onChange({
-                    label: location.label,
-                    latitude: location.latitude,
-                    longitude: location.longitude,
-                  })
-
-                  setFocused(false)
-                }}
-              >
-                <MapPin
-                  size={15}
-                  className="mt-0.5 shrink-0 text-slate-400"
-                />
-
-                <span>{location.label}</span>
-              </button>
-            ))}
         </div>
       )}
 
       {error && (
-        <p className="field-error">
+        <p id={id + '-error'} className="field-error">
           {error}
         </p>
       )}

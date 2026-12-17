@@ -640,6 +640,7 @@ def test_analysis_endpoint(
         "eligible_route_count": 1,
 
         **make_recommendation_result(),
+        "routes": [{"geometry": {"type": "LineString", "coordinates": [[-87, 41], [-86, 42]]}}],
     }
 
     response = client.post(
@@ -678,6 +679,7 @@ def test_compatible_endpoints(
 ):
 
     mock_analysis.return_value = {
+        "routes": [],
         "recommended_route_id": "route_1",
     }
 
@@ -801,3 +803,24 @@ def test_upstream_error_handling(
         )
 
     assert response.status_code == expected_status
+
+
+def test_corridor_uses_snapshot_after_departure(client):
+    body = make_request_body()
+    geometry = make_route()["geometry"]
+    with patch.object(AnalysisService, "analyze", return_value={"routes": [{"geometry": geometry}]}):
+        analysis = client.post("/api/routes/analyze/", body, format="json")
+    snapshot = analysis.data["corridor_snapshot"]
+
+    with (
+        patch("routes.serializers.timezone.now", return_value=datetime.now(timezone.utc) + timedelta(days=2)),
+        patch.object(AnalysisService, "generate_routes") as reroute,
+        patch("routes.views.HeatmapService.generate_corridor", return_value={"warnings": []}) as corridor,
+    ):
+        response = client.post("/api/weather/corridor/", {"snapshot": snapshot}, format="json")
+        invalid = client.post("/api/weather/corridor/", {"snapshot": snapshot + "x"}, format="json")
+
+    assert response.status_code == 200
+    assert invalid.status_code == 400
+    reroute.assert_not_called()
+    assert corridor.call_args.kwargs["routes"] == [{"geometry": geometry}]

@@ -1,6 +1,7 @@
 
 from unittest.mock import patch
 
+import httpx
 import pytest
 
 from django.core.cache import cache
@@ -292,3 +293,30 @@ def test_missing_locations(client):
     )
 
     assert response.status_code == 400
+
+
+def test_provider_timeout_returns_gateway_timeout(client):
+    with patch("httpx.Client.request", side_effect=httpx.ReadTimeout("timed out")):
+        response = client.post("/api/routes/generate/", REQUEST_BODY, format="json")
+
+    assert response.status_code == 504
+    assert response.data["detail"].code == "external_api_timeout"
+
+
+def test_native_rejection_and_waypoint_rejection_continue_fallback():
+    request = httpx.Request("POST", "https://example.invalid")
+    primary = make_feature(PRIMARY_FEATURE["geometry"]["coordinates"], distance=85000)
+    alternative = make_feature(ALTERNATIVE_FEATURE["geometry"]["coordinates"], distance=93000, duration=19500)
+    responses = [
+        httpx.Response(200, json={"features": [primary]}, request=request),
+        httpx.Response(400, request=request),
+        httpx.Response(422, request=request),
+        httpx.Response(200, json={"features": [alternative]}, request=request),
+        httpx.Response(200, json={"features": []}, request=request),
+        httpx.Response(200, json={"features": []}, request=request),
+    ]
+    with patch("httpx.Client.request", side_effect=responses) as provider:
+        routes = RoutingService.generate_routes(ORIGIN, DESTINATION)
+
+    assert len(routes) == 2
+    assert provider.call_count == 6

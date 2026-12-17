@@ -391,6 +391,10 @@ class WeatherService:
         }
 
     @classmethod
+    def _nonnegative_or_none(cls, value):
+        return value if cls._valid_number(value) and value >= 0 else None
+
+    @classmethod
     def match_weather(
         cls,
         forecast: dict,
@@ -483,31 +487,23 @@ class WeatherService:
             precipitation_index
         ]
 
-        required_values = [
-            wind_speed,
-            wind_gusts,
-            rain,
-            showers,
-            snowfall,
-        ]
+        wind_speed = cls._nonnegative_or_none(wind_speed)
+        wind_gusts = cls._nonnegative_or_none(wind_gusts)
+        rain = cls._nonnegative_or_none(rain)
+        showers = cls._nonnegative_or_none(showers)
+        snowfall = cls._nonnegative_or_none(snowfall)
 
-        if not all(
-            cls._valid_number(value)
-            and value >= 0
-            for value in required_values
-        ):
-
-            return cls._unavailable_weather(
-                "Required weather variables are missing "
-                "or invalid."
-            )
-
-        rainfall_inches = millimeters_to_inches(
-            rain + showers
+        rainfall_inches = (
+            millimeters_to_inches(rain + showers)
+            if rain is not None and showers is not None
+            else None
         )
-
-        snowfall_inches = centimeters_to_inches(
-            snowfall
+        snowfall_inches = (
+            centimeters_to_inches(snowfall) if snowfall is not None else None
+        )
+        complete = all(
+            value is not None
+            for value in (wind_speed, rainfall_inches, snowfall_inches)
         )
 
         nearest_index = (
@@ -525,9 +521,9 @@ class WeatherService:
             weather_code = None
 
         return {
-            "available": True,
+            "available": complete,
 
-            "reason": None,
+            "reason": None if complete else "Required weather variables are missing or invalid.",
 
             "wind_speed_mph": wind_speed,
 
