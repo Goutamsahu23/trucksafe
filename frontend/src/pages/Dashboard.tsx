@@ -1,161 +1,625 @@
 
+import { useState } from 'react'
+
 import {
-    Truck,
-    Server,
-    Database,
-    RefreshCw,
-    CheckCircle2,
-    XCircle,
-    LoaderCircle,
-  } from 'lucide-react'
-  
-  import { useHealth } from '../hooks/useHealth'
-  
-  export default function Dashboard() {
-    const {
-      data,
-      isPending,
-      isError,
-      isFetching,
-      refetch,
-    } = useHealth()
-  
-    const isHealthy =
-      !isError && data?.status === 'healthy'
-  
-    const databaseConnected =
-      isHealthy && data?.database === 'connected'
-  
-    return (
-      <div className="min-h-screen bg-slate-50">
-  
-        <header className="border-b bg-white">
-          <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-5">
-            <div className="rounded-xl bg-blue-600 p-3 text-white">
-              <Truck size={26} />
-            </div>
-  
-            <div>
-              <h1 className="text-xl font-bold">
-                TruckSafe
-              </h1>
-  
-              <p className="text-sm text-slate-500">
-                Weather-aware truck route planner
-              </p>
-            </div>
-          </div>
-        </header>
-  
-        <main className="mx-auto max-w-6xl px-6 py-10">
-  
-          <h2 className="text-2xl font-semibold">
-            System Status
-          </h2>
-  
-          <p className="mt-2 text-slate-500">
-            Verify the application infrastructure.
-          </p>
-  
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-  
-            <div className="rounded-xl border bg-white p-6">
-              <Truck className="mb-4 text-blue-600" />
-  
-              <h3 className="font-semibold">
-                React Frontend
-              </h3>
-  
-              <div className="mt-3 flex items-center gap-2 text-green-600">
-                <CheckCircle2 size={18} />
-                Running
-              </div>
-            </div>
-  
-            <div className="rounded-xl border bg-white p-6">
-              <Server className="mb-4 text-blue-600" />
-  
-              <h3 className="font-semibold">
-                Django Backend
-              </h3>
-  
-              <div className="mt-3">
-                {isPending ? (
-                  <span className="flex items-center gap-2 text-slate-500">
-                    <LoaderCircle
-                      size={18}
-                      className="animate-spin"
-                    />
-                    Checking...
-                  </span>
-                ) : isHealthy ? (
-                  <span className="flex items-center gap-2 text-green-600">
-                    <CheckCircle2 size={18} />
-                    Connected
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2 text-red-600">
-                    <XCircle size={18} />
-                    Unavailable
-                  </span>
-                )}
-              </div>
-            </div>
-  
-            <div className="rounded-xl border bg-white p-6">
-              <Database className="mb-4 text-blue-600" />
-  
-              <h3 className="font-semibold">
-                PostgreSQL Database
-              </h3>
-  
-              <div className="mt-3">
-                {isPending ? (
-                  <span className="text-slate-500">
-                    Checking...
-                  </span>
-                ) : databaseConnected ? (
-                  <span className="flex items-center gap-2 text-green-600">
-                    <CheckCircle2 size={18} />
-                    Connected
-                  </span>
-                ) : (
-                  <span className="text-red-600">
-                    Not verified
-                  </span>
-                )}
-              </div>
-            </div>
-  
-          </div>
-  
-          <button
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="mt-6 flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            <RefreshCw
-              size={18}
-              className={isFetching ? 'animate-spin' : ''}
-            />
-            Refresh Status
-          </button>
-  
-          {data && !isError && (
-            <pre className="mt-6 overflow-auto rounded-xl bg-slate-900 p-5 text-sm text-green-400">
-              {JSON.stringify(data, null, 2)}
-            </pre>
-          )}
-  
-          {isError && (
-            <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
-              Health check failed. Verify Django,
-              PostgreSQL and the API configuration.
-            </div>
-          )}
-  
-        </main>
-      </div>
+  CloudSun,
+  LoaderCircle,
+  Map,
+  Layers,
+  TriangleAlert,
+  Truck,
+} from 'lucide-react'
+
+import Header from '../components/layout/Header'
+
+import RoutePlannerForm from '../components/forms/RoutePlannerForm'
+
+import RouteMap from '../components/map/RouteMap'
+
+import RouteCard from '../components/routes/RouteCard'
+
+import RecommendationPanel from '../components/routes/RecommendationPanel'
+
+import ErrorMessage from '../components/common/ErrorMessage'
+
+import ForecastSlider from '../components/weather/ForecastSlider'
+
+import WeatherHeatmapLegend from '../components/weather/WeatherHeatmapLegend'
+
+import {
+  useRouteAnalysis,
+} from '../hooks/useRouteAnalysis'
+
+import {
+  useWeatherCorridor,
+} from '../hooks/useWeatherCorridor'
+
+import {
+  createCorridorRequest,
+  formatProcessingTime,
+} from '../utils/analysis'
+
+import {
+  formatUTCDateTime,
+} from '../utils/datetime'
+
+import type {
+  EvaluatedRoute,
+  RouteAnalysisRequest,
+} from '../types/api.types'
+
+const EMPTY_ROUTES: EvaluatedRoute[] = []
+
+export default function Dashboard() {
+
+  const analysisMutation = useRouteAnalysis()
+
+  const corridorMutation = useWeatherCorridor()
+
+  const [submittedRequest, setSubmittedRequest] =
+    useState<RouteAnalysisRequest | null>(null)
+
+  const [selectedRouteId, setSelectedRouteId] =
+    useState<string | null>(null)
+
+  const [selectedHour, setSelectedHour] =
+    useState(0)
+
+  const [showHeatmap, setShowHeatmap] =
+    useState(true)
+
+  const [showAllCheckpoints, setShowAllCheckpoints] =
+    useState(false)
+
+  const [showRiskSegments, setShowRiskSegments] =
+    useState(true)
+
+  const analysis = analysisMutation.data
+
+  const corridor = corridorMutation.data
+
+  const routes = analysis?.routes ?? EMPTY_ROUTES
+
+  const busy =
+    analysisMutation.isPending ||
+    corridorMutation.isPending
+
+  function handleAnalyze(
+    payload: RouteAnalysisRequest,
+  ) {
+    if (busy) {
+      return
+    }
+
+    // Clear results from the previous journey.
+
+    corridorMutation.reset()
+
+    setSubmittedRequest(payload)
+
+    setSelectedRouteId(null)
+
+    setSelectedHour(0)
+
+    analysisMutation.mutate(
+      payload,
+      {
+        onSuccess: result => {
+          const selected =
+            result.routes.find(
+              route =>
+                route.id === result.recommended_route_id,
+            ) ?? result.routes[0]
+
+          setSelectedRouteId(
+            selected?.id ?? null,
+          )
+        },
+      },
     )
   }
-  
+
+  function handleLoadCorridor() {
+    if (
+      !submittedRequest ||
+      !analysis ||
+      busy
+    ) {
+      return
+    }
+
+    const payload = createCorridorRequest(
+      submittedRequest,
+    )
+
+    setSelectedHour(0)
+
+    setShowHeatmap(true)
+
+    corridorMutation.mutate(payload)
+  }
+
+  return (
+    <div className="min-h-screen">
+
+      <Header />
+
+      <main className="mx-auto max-w-[1800px] px-4 py-6 lg:px-6">
+
+        <div className="mb-6">
+
+          <h2 className="text-2xl font-bold tracking-tight">
+            Route planning dashboard
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Compare truck routes using forecasted
+            weather, cargo weight and travel time.
+          </p>
+
+        </div>
+
+        <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)]">
+
+          {/* Left sidebar */}
+
+          <aside className="space-y-4">
+
+            <RoutePlannerForm
+              onAnalyze={handleAnalyze}
+
+              isPending={
+                analysisMutation.isPending
+              }
+
+              disabled={
+                corridorMutation.isPending
+              }
+            />
+
+            <WeatherHeatmapLegend />
+
+            {analysis && (
+              <section className="panel">
+
+                <h3 className="font-semibold">
+                  Analysis information
+                </h3>
+
+                <dl className="mt-3 space-y-3 text-sm">
+
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">
+                      Routes found
+                    </dt>
+
+                    <dd>{analysis.route_count}</dd>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">
+                      Eligible routes
+                    </dt>
+
+                    <dd>{analysis.eligible_route_count}</dd>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">
+                      Cargo weight
+                    </dt>
+
+                    <dd>
+                      {analysis.load_weight_lbs.toLocaleString()}
+                      {' lbs'}
+                    </dd>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">
+                      Sampling interval
+                    </dt>
+
+                    <dd>
+                      {analysis.checkpoint_interval_miles} mi
+                    </dd>
+                  </div>
+
+                  <div className="flex justify-between">
+                    <dt className="text-slate-500">
+                      Processing time
+                    </dt>
+
+                    <dd>
+                      {formatProcessingTime(
+                        analysis.metadata.processing_time_ms,
+                      )}
+                    </dd>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-3">
+                    <dt className="text-xs text-slate-500">
+                      Analysis generated at
+                    </dt>
+
+                    <dd className="mt-1 text-xs font-medium">
+                      {formatUTCDateTime(
+                        analysis.metadata.generated_at,
+                      )}
+                    </dd>
+                  </div>
+
+                </dl>
+
+              </section>
+            )}
+
+          </aside>
+
+          {/* Main dashboard */}
+
+          <div className="min-w-0 space-y-5">
+
+            {analysisMutation.isError && (
+              <ErrorMessage
+                error={analysisMutation.error}
+                title="Route analysis failed"
+              />
+            )}
+
+            {analysisMutation.isPending && (
+              <section
+                role="status"
+                className="panel"
+              >
+                <div className="flex items-center gap-3">
+
+                  <LoaderCircle
+                    size={24}
+                    className="animate-spin text-blue-600"
+                  />
+
+                  <div>
+                    <h3 className="font-semibold">
+                      Analyzing your journey
+                    </h3>
+
+                    <p className="mt-1 text-sm text-slate-500">
+                      Generating truck routes, retrieving
+                      forecasts and evaluating weather risks.
+                    </p>
+                  </div>
+
+                </div>
+              </section>
+            )}
+
+            {/* Interactive map */}
+
+            <section className="panel">
+
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+
+                <div className="flex items-center gap-2">
+                  <Map
+                    size={20}
+                    className="text-blue-600"
+                  />
+
+                  <h2 className="font-semibold">
+                    Route map
+                  </h2>
+                </div>
+
+                {analysis && (
+                  <button
+                    type="button"
+                    disabled={busy}
+
+                    onClick={
+                      corridor
+                        ? () => setShowHeatmap(
+                            previous => !previous,
+                          )
+                        : handleLoadCorridor
+                    }
+
+                    className="secondary-button"
+                  >
+
+                    {corridorMutation.isPending ? (
+                      <LoaderCircle
+                        size={16}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <CloudSun size={16} />
+                    )}
+
+                    {corridorMutation.isPending
+                      ? 'Loading weather...'
+                      : corridor
+                        ? showHeatmap
+                          ? 'Hide heatmap'
+                          : 'Show heatmap'
+                        : 'Load weather heatmap'}
+
+                  </button>
+                )}
+
+              </div>
+
+              {analysis && (
+                <div className="mb-4 rounded-lg bg-slate-50 p-3">
+
+                  <div className="text-sm font-medium">
+                    {analysis.origin.label ??
+                      'Selected origin'}
+
+                    {' → '}
+
+                    {analysis.destination.label ??
+                      'Selected destination'}
+                  </div>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Departure:
+                    {' '}
+
+                    {formatUTCDateTime(
+                      analysis.departure_time,
+                    )}
+                  </p>
+
+                </div>
+              )}
+
+              <RouteMap
+                routes={routes}
+
+                selectedRouteId={selectedRouteId}
+
+                onRouteSelect={setSelectedRouteId}
+
+                corridor={corridor}
+
+                selectedHour={selectedHour}
+
+                showHeatmap={showHeatmap}
+
+                showAllCheckpoints={
+                  showAllCheckpoints
+                }
+
+                showRiskSegments={
+                  showRiskSegments
+                }
+              />
+
+              {analysis && (
+                <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-600">
+
+                  <Layers size={17} />
+
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+
+                      checked={showRiskSegments}
+
+                      onChange={event =>
+                        setShowRiskSegments(
+                          event.target.checked,
+                        )
+                      }
+
+                      className="accent-blue-600"
+                    />
+
+                    Risk-colored roads
+                  </label>
+
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+
+                      checked={showAllCheckpoints}
+
+                      onChange={event =>
+                        setShowAllCheckpoints(
+                          event.target.checked,
+                        )
+                      }
+
+                      className="accent-blue-600"
+                    />
+
+                    All route checkpoints
+                  </label>
+
+                </div>
+              )}
+
+            </section>
+
+            {/* Weather corridor error */}
+
+            {corridorMutation.isError && (
+              <ErrorMessage
+
+                error={corridorMutation.error}
+
+                title="Weather heatmap unavailable"
+
+                onRetry={handleLoadCorridor}
+              />
+            )}
+
+            {/* Existing forecast slider */}
+
+            {corridor && showHeatmap && (
+              <>
+                <ForecastSlider
+                  data={corridor}
+
+                  selectedHour={selectedHour}
+
+                  onHourChange={setSelectedHour}
+                />
+
+                <div className="flex flex-wrap gap-4 text-xs text-slate-500">
+
+                  <span>
+                    Sample points: {corridor.point_count}
+                  </span>
+
+                  <span>
+                    Corridor buffer:
+                    {' '}{corridor.buffer_miles} mi
+                  </span>
+
+                  <span>
+                    Grid spacing:
+                    {' '}{corridor.grid_spacing_miles} mi
+                  </span>
+
+                </div>
+
+                {corridor.warnings.length > 0 && (
+                  <details className="panel text-xs text-slate-600">
+
+                    <summary className="cursor-pointer font-medium">
+                      Weather corridor notes
+                    </summary>
+
+                    <ul className="mt-3 list-disc space-y-1 pl-4">
+                      {corridor.warnings.map(warning => (
+                        <li key={warning}>
+                          {warning}
+                        </li>
+                      ))}
+                    </ul>
+
+                  </details>
+                )}
+              </>
+            )}
+
+            {/* Recommendation */}
+
+            {analysis && (
+              <RecommendationPanel
+                analysis={analysis}
+              />
+            )}
+
+            {/* All routes */}
+
+            {analysis && (
+              <section>
+
+                <div className="mb-3 flex items-center justify-between">
+
+                  <h2 className="text-lg font-semibold">
+                    Compare routes
+                  </h2>
+
+                  <span className="text-sm text-slate-500">
+                    {analysis.route_count} available
+                  </span>
+
+                </div>
+
+                <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+
+                  {routes.map(route => (
+                    <RouteCard
+                      key={route.id}
+
+                      route={route}
+
+                      selected={
+                        route.id === selectedRouteId
+                      }
+
+                      onSelect={() =>
+                        setSelectedRouteId(route.id)
+                      }
+                    />
+                  ))}
+
+                </div>
+
+              </section>
+            )}
+
+            {/* Analysis warnings */}
+
+            {analysis &&
+              analysis.warnings.length > 0 && (
+                <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+                  <div className="flex items-center gap-2 text-amber-900">
+
+                    <TriangleAlert size={18} />
+
+                    <h3 className="font-semibold">
+                      Analysis warnings
+                    </h3>
+
+                  </div>
+
+                  <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-amber-800">
+
+                    {analysis.warnings.map(warning => (
+                      <li key={warning}>
+                        {warning}
+                      </li>
+                    ))}
+
+                  </ul>
+
+                </section>
+              )}
+
+            {/* Empty state */}
+
+            {!analysis &&
+              !analysisMutation.isPending &&
+              !analysisMutation.isError && (
+                <section className="panel py-10 text-center">
+
+                  <Truck
+                    size={36}
+                    className="mx-auto text-slate-400"
+                  />
+
+                  <h3 className="mt-4 font-semibold">
+                    Ready to plan your journey?
+                  </h3>
+
+                  <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                    Select your origin, destination,
+                    departure time and cargo weight to
+                    compare available truck routes.
+                  </p>
+
+                </section>
+              )}
+
+          </div>
+
+        </div>
+
+        <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+          TruckSafe is a forecast-based planning tool.
+          Always follow official road restrictions,
+          weather advisories and professional driving
+          guidance.
+        </footer>
+
+      </main>
+
+    </div>
+  )
+}

@@ -7,13 +7,20 @@ import type {
   WeatherCorridorRequest,
 } from '../types/api.types'
 
+
 export function useWeatherCorridor() {
+
   return useMutation({
-    mutationKey: ['weather-corridor'],
+
+    mutationKey: [
+      'weather-corridor',
+    ],
 
     mutationFn: (
       payload: WeatherCorridorRequest,
-    ) => routesApi.getWeatherCorridor(payload),
+    ) => routesApi.getWeatherCorridor(
+      payload,
+    ),
 
     retry: false,
   })

@@ -1,4 +1,3 @@
-
 import logging
 
 import httpx
@@ -24,9 +23,7 @@ def make_request(
 ) -> dict | list:
 
     try:
-        with httpx.Client(
-            timeout=settings.EXTERNAL_API_TIMEOUT
-        ) as client:
+        with httpx.Client(timeout=settings.EXTERNAL_API_TIMEOUT) as client:
 
             response = client.request(
                 method=method,
@@ -52,8 +49,11 @@ def make_request(
         status_code = exc.response.status_code
 
         logger.warning(
-            "External API returned status %s",
+            "External API returned status %s | Method: %s | Host: %s | Path: %s",
             status_code,
+            exc.request.method,
+            exc.request.url.host,
+            exc.request.url.path,
         )
 
         if status_code == 429:
