@@ -54,6 +54,8 @@ import {
     showAllCheckpoints: boolean
   
     showRiskSegments: boolean
+
+    timezoneName: string
   }
   
   const DEFAULT_CENTER: LatLngTuple = [
@@ -95,6 +97,7 @@ import {
     showHeatmap,
     showAllCheckpoints,
     showRiskSegments,
+    timezoneName,
   }: RouteMapProps) {
   
     const routeLayers = useMemo(
@@ -262,10 +265,11 @@ import {
                 </Tooltip>
   
                 <Popup maxWidth={320}>
-                  <CheckpointPopup
-                    checkpoint={checkpoint}
-                    routeName={route.name}
-                  />
+                <CheckpointPopup
+  checkpoint={checkpoint}
+  routeName={route.name}
+  timezoneName={timezoneName}
+/>
                 </Popup>
               </CircleMarker>
             ))

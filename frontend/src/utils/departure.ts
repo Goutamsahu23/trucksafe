@@ -10,31 +10,58 @@ dayjs.extend(timezone)
 
 const LOCAL_FORMAT = 'YYYY-MM-DDTHH:mm'
 
-export const BROWSER_TIMEZONE =
-  Intl.DateTimeFormat()
-    .resolvedOptions()
-    .timeZone || 'UTC'
 
-export const DEPARTURE_TIMEZONES = [
-  ...new Set([
-    BROWSER_TIMEZONE,
-
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Phoenix',
-    'America/Los_Angeles',
-    'America/Anchorage',
-    'Pacific/Honolulu',
-
-    'America/Toronto',
-    'America/Vancouver',
-
-    'Asia/Kolkata',
-    'Europe/London',
-    'UTC',
-  ]),
-]
+export function normalizeTimezone(
+    timezoneName: string,
+  ): string {
+  
+    const aliases: Record<string, string> = {
+      'Asia/Calcutta': 'Asia/Kolkata',
+      'US/Eastern': 'America/New_York',
+      'US/Central': 'America/Chicago',
+      'US/Mountain': 'America/Denver',
+      'US/Pacific': 'America/Los_Angeles',
+      'US/Alaska': 'America/Anchorage',
+      'US/Hawaii': 'Pacific/Honolulu',
+      'Etc/UTC': 'UTC',
+      'Etc/GMT': 'UTC',
+      'GMT': 'UTC',
+    }
+  
+    return aliases[timezoneName] ?? timezoneName
+  }
+  
+  
+  export const BROWSER_TIMEZONE = normalizeTimezone(
+    Intl.DateTimeFormat()
+      .resolvedOptions()
+      .timeZone || 'UTC',
+  )
+  
+  
+  export const DEPARTURE_TIMEZONES = [
+    ...new Set(
+      [
+        BROWSER_TIMEZONE,
+  
+        'America/New_York',
+        'America/Chicago',
+        'America/Denver',
+        'America/Phoenix',
+        'America/Los_Angeles',
+        'America/Anchorage',
+        'Pacific/Honolulu',
+  
+        'America/Toronto',
+        'America/Vancouver',
+  
+        'Asia/Kolkata',
+        'Europe/London',
+        'UTC',
+      ].map(normalizeTimezone),
+    ),
+  ]
+  
 
 export function getDefaultDeparture(
   timezoneName = BROWSER_TIMEZONE,

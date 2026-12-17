@@ -34,3 +34,36 @@ export function formatUTCDateTime(
     .utc(value)
     .format('MMM D, YYYY - HH:mm [UTC]')
 }
+
+
+
+export function formatJourneyDateTime(
+  value: string,
+  timezoneName: string,
+): string {
+
+  const parsed = dayjs.utc(value)
+
+  if (!parsed.isValid()) {
+    return 'Unavailable'
+  }
+
+  try {
+
+    const localTime = parsed.tz(
+      timezoneName,
+    )
+
+    return (
+      localTime.format(
+        'MMM D, YYYY - hh:mm A',
+      ) +
+      ` (UTC${localTime.format('Z')})`
+    )
+
+  } catch {
+
+    return 'Invalid timezone'
+
+  }
+}

@@ -11,19 +11,12 @@ import {
 } from 'lucide-react'
 
 import Header from '../components/layout/Header'
-
 import RoutePlannerForm from '../components/forms/RoutePlannerForm'
-
 import RouteMap from '../components/map/RouteMap'
-
 import RouteCard from '../components/routes/RouteCard'
-
 import RecommendationPanel from '../components/routes/RecommendationPanel'
-
 import ErrorMessage from '../components/common/ErrorMessage'
-
 import ForecastSlider from '../components/weather/ForecastSlider'
-
 import WeatherHeatmapLegend from '../components/weather/WeatherHeatmapLegend'
 
 import {
@@ -40,21 +33,33 @@ import {
 } from '../utils/analysis'
 
 import {
-  formatUTCDateTime,
+  formatJourneyDateTime,
 } from '../utils/datetime'
+
+import {
+  BROWSER_TIMEZONE,
+  normalizeTimezone,
+} from '../utils/departure'
 
 import type {
   EvaluatedRoute,
   RouteAnalysisRequest,
 } from '../types/api.types'
 
+
 const EMPTY_ROUTES: EvaluatedRoute[] = []
 
+
 export default function Dashboard() {
+
+  // API mutations
 
   const analysisMutation = useRouteAnalysis()
 
   const corridorMutation = useWeatherCorridor()
+
+
+  // Dashboard state
 
   const [submittedRequest, setSubmittedRequest] =
     useState<RouteAnalysisRequest | null>(null)
@@ -74,6 +79,12 @@ export default function Dashboard() {
   const [showRiskSegments, setShowRiskSegments] =
     useState(true)
 
+  const [journeyTimezone, setJourneyTimezone] =
+    useState(BROWSER_TIMEZONE)
+
+
+  // API response data
+
   const analysis = analysisMutation.data
 
   const corridor = corridorMutation.data
@@ -84,18 +95,32 @@ export default function Dashboard() {
     analysisMutation.isPending ||
     corridorMutation.isPending
 
+
+  // Handle route analysis
+
   function handleAnalyze(
     payload: RouteAnalysisRequest,
+    timezoneName: string,
   ) {
+
     if (busy) {
       return
     }
 
-    // Clear results from the previous journey.
+    // Clear the previous weather corridor.
 
     corridorMutation.reset()
 
+    // Preserve the submitted journey inputs.
+
     setSubmittedRequest(payload)
+
+    // Preserve the timezone associated with
+    // the submitted journey.
+
+    setJourneyTimezone(
+      normalizeTimezone(timezoneName),
+    )
 
     setSelectedRouteId(null)
 
@@ -105,6 +130,7 @@ export default function Dashboard() {
       payload,
       {
         onSuccess: result => {
+
           const selected =
             result.routes.find(
               route =>
@@ -119,7 +145,11 @@ export default function Dashboard() {
     )
   }
 
+
+  // Load weather corridor
+
   function handleLoadCorridor() {
+
     if (
       !submittedRequest ||
       !analysis ||
@@ -139,12 +169,15 @@ export default function Dashboard() {
     corridorMutation.mutate(payload)
   }
 
+
   return (
     <div className="min-h-screen">
 
       <Header />
 
       <main className="mx-auto max-w-[1800px] px-4 py-6 lg:px-6">
+
+        {/* Dashboard heading */}
 
         <div className="mb-6">
 
@@ -159,6 +192,7 @@ export default function Dashboard() {
 
         </div>
 
+
         <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)]">
 
           {/* Left sidebar */}
@@ -167,17 +201,14 @@ export default function Dashboard() {
 
             <RoutePlannerForm
               onAnalyze={handleAnalyze}
-
-              isPending={
-                analysisMutation.isPending
-              }
-
-              disabled={
-                corridorMutation.isPending
-              }
+              isPending={analysisMutation.isPending}
+              disabled={corridorMutation.isPending}
             />
 
             <WeatherHeatmapLegend />
+
+
+            {/* Analysis information */}
 
             {analysis && (
               <section className="panel">
@@ -193,16 +224,22 @@ export default function Dashboard() {
                       Routes found
                     </dt>
 
-                    <dd>{analysis.route_count}</dd>
+                    <dd>
+                      {analysis.route_count}
+                    </dd>
                   </div>
+
 
                   <div className="flex justify-between">
                     <dt className="text-slate-500">
                       Eligible routes
                     </dt>
 
-                    <dd>{analysis.eligible_route_count}</dd>
+                    <dd>
+                      {analysis.eligible_route_count}
+                    </dd>
                   </div>
+
 
                   <div className="flex justify-between">
                     <dt className="text-slate-500">
@@ -215,6 +252,7 @@ export default function Dashboard() {
                     </dd>
                   </div>
 
+
                   <div className="flex justify-between">
                     <dt className="text-slate-500">
                       Sampling interval
@@ -224,6 +262,20 @@ export default function Dashboard() {
                       {analysis.checkpoint_interval_miles} mi
                     </dd>
                   </div>
+
+
+                  {/* Selected journey timezone */}
+
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-slate-500">
+                      Journey timezone
+                    </dt>
+
+                    <dd className="text-right font-medium">
+                      {journeyTimezone}
+                    </dd>
+                  </div>
+
 
                   <div className="flex justify-between">
                     <dt className="text-slate-500">
@@ -237,16 +289,20 @@ export default function Dashboard() {
                     </dd>
                   </div>
 
+
                   <div className="border-t border-slate-100 pt-3">
+
                     <dt className="text-xs text-slate-500">
                       Analysis generated at
                     </dt>
 
                     <dd className="mt-1 text-xs font-medium">
-                      {formatUTCDateTime(
+                      {formatJourneyDateTime(
                         analysis.metadata.generated_at,
+                        journeyTimezone,
                       )}
                     </dd>
+
                   </div>
 
                 </dl>
@@ -256,9 +312,13 @@ export default function Dashboard() {
 
           </aside>
 
+
           {/* Main dashboard */}
 
           <div className="min-w-0 space-y-5">
+
+
+            {/* Analysis error */}
 
             {analysisMutation.isError && (
               <ErrorMessage
@@ -267,11 +327,15 @@ export default function Dashboard() {
               />
             )}
 
+
+            {/* Analysis loading state */}
+
             {analysisMutation.isPending && (
               <section
                 role="status"
                 className="panel"
               >
+
                 <div className="flex items-center gap-3">
 
                   <LoaderCircle
@@ -280,6 +344,7 @@ export default function Dashboard() {
                   />
 
                   <div>
+
                     <h3 className="font-semibold">
                       Analyzing your journey
                     </h3>
@@ -288,19 +353,23 @@ export default function Dashboard() {
                       Generating truck routes, retrieving
                       forecasts and evaluating weather risks.
                     </p>
+
                   </div>
 
                 </div>
+
               </section>
             )}
 
-            {/* Interactive map */}
+
+            {/* Interactive route map */}
 
             <section className="panel">
 
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
 
                 <div className="flex items-center gap-2">
+
                   <Map
                     size={20}
                     className="text-blue-600"
@@ -309,11 +378,16 @@ export default function Dashboard() {
                   <h2 className="font-semibold">
                     Route map
                   </h2>
+
                 </div>
+
+
+                {/* Load / toggle weather heatmap */}
 
                 {analysis && (
                   <button
                     type="button"
+
                     disabled={busy}
 
                     onClick={
@@ -328,12 +402,16 @@ export default function Dashboard() {
                   >
 
                     {corridorMutation.isPending ? (
+
                       <LoaderCircle
                         size={16}
                         className="animate-spin"
                       />
+
                     ) : (
+
                       <CloudSun size={16} />
+
                     )}
 
                     {corridorMutation.isPending
@@ -349,10 +427,14 @@ export default function Dashboard() {
 
               </div>
 
+
+              {/* Submitted journey information */}
+
               {analysis && (
                 <div className="mb-4 rounded-lg bg-slate-50 p-3">
 
                   <div className="text-sm font-medium">
+
                     {analysis.origin.label ??
                       'Selected origin'}
 
@@ -360,48 +442,58 @@ export default function Dashboard() {
 
                     {analysis.destination.label ??
                       'Selected destination'}
+
                   </div>
 
+
+                  {/* Departure in selected timezone */}
+
                   <p className="mt-1 text-xs text-slate-500">
+
                     Departure:
                     {' '}
 
-                    {formatUTCDateTime(
+                    {formatJourneyDateTime(
                       analysis.departure_time,
+                      journeyTimezone,
                     )}
+
+                  </p>
+
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Timezone: {journeyTimezone}
                   </p>
 
                 </div>
               )}
 
+
+              {/* Route map with journey timezone */}
+
               <RouteMap
-                routes={routes}
+  routes={routes}
+  selectedRouteId={selectedRouteId}
+  onRouteSelect={setSelectedRouteId}
+  corridor={corridor}
+  selectedHour={selectedHour}
+  showHeatmap={showHeatmap}
+  showAllCheckpoints={showAllCheckpoints}
+  showRiskSegments={showRiskSegments}
+  timezoneName={journeyTimezone}
+/>
 
-                selectedRouteId={selectedRouteId}
 
-                onRouteSelect={setSelectedRouteId}
-
-                corridor={corridor}
-
-                selectedHour={selectedHour}
-
-                showHeatmap={showHeatmap}
-
-                showAllCheckpoints={
-                  showAllCheckpoints
-                }
-
-                showRiskSegments={
-                  showRiskSegments
-                }
-              />
+              {/* Map layer controls */}
 
               {analysis && (
                 <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-600">
 
                   <Layers size={17} />
 
+
                   <label className="flex items-center gap-2">
+
                     <input
                       type="checkbox"
 
@@ -417,9 +509,12 @@ export default function Dashboard() {
                     />
 
                     Risk-colored roads
+
                   </label>
 
+
                   <label className="flex items-center gap-2">
+
                     <input
                       type="checkbox"
 
@@ -435,6 +530,7 @@ export default function Dashboard() {
                     />
 
                     All route checkpoints
+
                   </label>
 
                 </div>
@@ -442,11 +538,11 @@ export default function Dashboard() {
 
             </section>
 
+
             {/* Weather corridor error */}
 
             {corridorMutation.isError && (
               <ErrorMessage
-
                 error={corridorMutation.error}
 
                 title="Weather heatmap unavailable"
@@ -455,17 +551,21 @@ export default function Dashboard() {
               />
             )}
 
-            {/* Existing forecast slider */}
+
+            {/* Weather forecast timeline */}
 
             {corridor && showHeatmap && (
               <>
-                <ForecastSlider
-                  data={corridor}
 
-                  selectedHour={selectedHour}
+<ForecastSlider
+  data={corridor}
+  selectedHour={selectedHour}
+  onHourChange={setSelectedHour}
+  timezoneName={journeyTimezone}
+/>
 
-                  onHourChange={setSelectedHour}
-                />
+
+                {/* Corridor information */}
 
                 <div className="flex flex-wrap gap-4 text-xs text-slate-500">
 
@@ -485,6 +585,9 @@ export default function Dashboard() {
 
                 </div>
 
+
+                {/* Corridor warnings */}
+
                 {corridor.warnings.length > 0 && (
                   <details className="panel text-xs text-slate-600">
 
@@ -493,19 +596,23 @@ export default function Dashboard() {
                     </summary>
 
                     <ul className="mt-3 list-disc space-y-1 pl-4">
+
                       {corridor.warnings.map(warning => (
                         <li key={warning}>
                           {warning}
                         </li>
                       ))}
+
                     </ul>
 
                   </details>
                 )}
+
               </>
             )}
 
-            {/* Recommendation */}
+
+            {/* Recommended route */}
 
             {analysis && (
               <RecommendationPanel
@@ -513,7 +620,8 @@ export default function Dashboard() {
               />
             )}
 
-            {/* All routes */}
+
+            {/* Route comparison */}
 
             {analysis && (
               <section>
@@ -530,22 +638,19 @@ export default function Dashboard() {
 
                 </div>
 
+
                 <div className="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3">
 
                   {routes.map(route => (
-                    <RouteCard
-                      key={route.id}
 
-                      route={route}
+<RouteCard
+  key={route.id}
+  route={route}
+  selected={route.id === selectedRouteId}
+  onSelect={() => setSelectedRouteId(route.id)}
+  timezoneName={journeyTimezone}
+/>
 
-                      selected={
-                        route.id === selectedRouteId
-                      }
-
-                      onSelect={() =>
-                        setSelectedRouteId(route.id)
-                      }
-                    />
                   ))}
 
                 </div>
@@ -553,10 +658,12 @@ export default function Dashboard() {
               </section>
             )}
 
+
             {/* Analysis warnings */}
 
             {analysis &&
               analysis.warnings.length > 0 && (
+
                 <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
 
                   <div className="flex items-center gap-2 text-amber-900">
@@ -569,24 +676,30 @@ export default function Dashboard() {
 
                   </div>
 
+
                   <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-amber-800">
 
                     {analysis.warnings.map(warning => (
+
                       <li key={warning}>
                         {warning}
                       </li>
+
                     ))}
 
                   </ul>
 
                 </section>
+
               )}
+
 
             {/* Empty state */}
 
             {!analysis &&
               !analysisMutation.isPending &&
               !analysisMutation.isError && (
+
                 <section className="panel py-10 text-center">
 
                   <Truck
@@ -605,17 +718,23 @@ export default function Dashboard() {
                   </p>
 
                 </section>
+
               )}
 
           </div>
 
         </div>
 
+
+        {/* Footer */}
+
         <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+
           TruckSafe is a forecast-based planning tool.
           Always follow official road restrictions,
           weather advisories and professional driving
           guidance.
+
         </footer>
 
       </main>

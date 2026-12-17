@@ -33,7 +33,10 @@ import {
   } from '../../types/api.types'
   
   interface RoutePlannerFormProps {
-    onAnalyze: (payload: RouteAnalysisRequest) => void
+    onAnalyze: (
+      payload: RouteAnalysisRequest,
+      timezoneName: string,
+    ) => void
   
     isPending: boolean
   
@@ -89,7 +92,10 @@ import {
           values.checkpointInterval,
       }
   
-      onAnalyze(payload)
+      onAnalyze(
+        payload,
+        values.timezone,
+      )
     }
   
     return (

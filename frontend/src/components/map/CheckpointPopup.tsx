@@ -13,12 +13,13 @@ import type {
   } from '../../constants/weather'
   
   import {
-    formatUTCDateTime,
+    formatJourneyDateTime,
   } from '../../utils/datetime'
   
   interface CheckpointPopupProps {
     checkpoint: RiskCheckpoint
     routeName: string
+    timezoneName: string
   }
   
   function formatValue(
@@ -34,6 +35,7 @@ import type {
   export default function CheckpointPopup({
     checkpoint,
     routeName,
+    timezoneName,
   }: CheckpointPopupProps) {
     const { weather, risk } = checkpoint
   
@@ -95,7 +97,14 @@ import type {
         <div className="mt-2 text-xs">
           {checkpoint.distance_miles.toFixed(1)} mi
           {' · '}
-          {formatUTCDateTime(checkpoint.eta)}
+          {formatJourneyDateTime(
+  checkpoint.eta,
+  timezoneName,
+)}
+
+<p className="mt-1 text-xs text-slate-500">
+  Timezone: {timezoneName}
+</p>
         </div>
   
         <div className="mt-3 flex items-center gap-2">
