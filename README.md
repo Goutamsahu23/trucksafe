@@ -2,6 +2,8 @@
 
 **Weather-aware route planning for truck drivers.**
 
+Live: https://trucksafe-jet.vercel.app/
+
 TruckSafe is a React and Django web application that compares truck-compatible routes using forecasted weather, cargo weight and estimated travel time. It samples weather along each route at the truck's estimated arrival time, evaluates risk using configurable thresholds and recommends the best eligible route according to a safety-first ranking policy.
 
 The application also provides an interactive map, checkpoint-level weather details, route comparisons and a weather-risk corridor with a 0–48-hour forecast timeline.
